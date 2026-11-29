@@ -41,10 +41,6 @@ struct DYFeedPager<Page: View>: View {
                 .frame(width: geo.size.width, height: h * CGFloat(max(items.count, 1)), alignment: .top)
                 .background(DYPagingSpeedBridge(ids: items.map(\.id), currentID: $currentID, jumpToken: jumpToken))
             }
-                }
-            }
-            
-            
             .ignoresSafeArea()
         }
         .background(Color.black.ignoresSafeArea())
