@@ -89,12 +89,17 @@ enum DYStreamPlan {
     }
 
     /// 播放位置驱动的上限：当前条 = 位置 + 前瞻；非当前条 = 开头 head 秒
-    static func horizon(shape: Shape, playhead: Double?, current: Bool, cellular: Bool) -> Int64 {
+    /// - weak：实测带宽很低时把「起码备多少」从 1.1MB 压到 640KB。以前固定 768KB+384KB，弱网（120KB/s）光这一条就要 9 秒多，
+    ///   预热条还会跟当前条抢这段带宽，起播直接被拖死。不够的数据播放器会继续要，不会缺。
+    static func horizon(shape: Shape, playhead: Double?, current: Bool, cellular: Bool, weak: Bool = false) -> Int64 {
         let head = cellular ? headSecondsCellular : headSecondsWiFi
         let ahead = cellular ? lookaheadCellular : lookaheadWiFi
         let seconds = current ? max(head, (playhead ?? 0) + ahead) : head
         let byTime = shape.offset(at: seconds)
-        return min(shape.total, max(byTime, shape.mediaStart + max(minimumHeadBytes, minimumMediaBytes)))
+        // 弱网下限不能低于 minFetchBytes（512KB）：低于它 nextFetch 会一直「攒批」不发请求，
+        // 播放器就永远等在那里。640KB 在 120KB/s 下约 5 秒下完，但第一块 64KB 半秒就到，起播不受影响。
+        let floor = weak ? 640 * 1024 : max(minimumHeadBytes, minimumMediaBytes)
+        return min(shape.total, max(byTime, shape.mediaStart + floor))
     }
 
     /// 跳着读（拖进度 / 尾部 moov）给的临时窗口

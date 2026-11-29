@@ -71,6 +71,47 @@ enum DYStream {
         }
         return asset(for: item, remote: remote)
     }
+
+    /// 直接播放（不经过 ddstream）时该用哪个地址：降过档就用最低码率档。
+    /// VLC 软解接管走的是这条路径，弱网下不能再给它高清地址。
+    static func sourceURL(for item: DYAweme) -> URL? {
+        if DYStreamStore.shared.isDowngraded(item.id), let low = item.playLow, let u = URL(string: low) { return u }
+        return (item.play ?? item.playAlt).flatMap(URL.init(string:))
+    }
+}
+
+/// 档位：高清 / 省流量（≥540p 最低）/ 弱网（最低码率，可能 240p）
+enum DYStreamTier: Equatable {
+    case hd, saver, low
+    var suffix: String { self == .hd ? "" : (self == .saver ? "~s" : "~l") }
+    var name: String { self == .hd ? "hd" : (self == .saver ? "saver" : "low") }
+}
+
+/// 实测下行带宽（KB/s）。
+/// 以前只有「码率估算」没有「实测」，弱网下永远按最高档去拉，起播永远超时、重试还是同一档。
+/// 这里用真实下载段回推带宽：只收「耗时够长、字节够多」的样本（否则握手和 TTFB 占比过高，把速度算低），
+/// 取最近 5 个样本的中位数，抗单次抖动。
+final class DYNetSpeed: @unchecked Sendable {
+    static let shared = DYNetSpeed()
+    private let lock = NSLock()
+    private var samples: [Double] = []
+
+    /// 0 = 还没测到（冷启动前几条不降档，避免误判）
+    var kbps: Double {
+        lock.lock(); defer { lock.unlock() }
+        guard samples.count >= 2 else { return 0 }
+        let s = samples.sorted()
+        return s[s.count / 2]
+    }
+
+    func note(_ kbPerSec: Double, bytes: Int64, ms: Int) {
+        guard ms >= 600, bytes >= 64 * 1024, kbPerSec > 0, kbPerSec.isFinite else { return }
+        lock.lock(); defer { lock.unlock() }
+        samples.append(kbPerSec)
+        if samples.count > 5 { samples.removeFirst(samples.count - 5) }
+    }
+
+    func reset() { lock.lock(); samples.removeAll(); lock.unlock() }
 }
 
 /// 流量策略：两个省流量开关 × 当前网络 → 清晰度 / 提前备几条 / 整条下几条
@@ -109,7 +150,10 @@ final class DYNetPath: @unchecked Sendable {
     private let monitor = NWPathMonitor()
     private let lock = NSLock()
     private var _cellular = false
+    private var _lowQuality = false
     var cellular: Bool { lock.lock(); defer { lock.unlock() }; return _cellular }
+    /// 系统判断链路质量很低：冷启动还没有实测样本时，先按弱网选档
+    var lowQuality: Bool { lock.lock(); defer { lock.unlock() }; return _lowQuality }
 
     private init() {
         #if DEBUG
@@ -118,7 +162,8 @@ final class DYNetPath: @unchecked Sendable {
         #endif
         monitor.pathUpdateHandler = { [weak self] path in
             let cell = path.status == .satisfied && (path.isExpensive || path.usesInterfaceType(.cellular))
-            self?.lock.lock(); self?._cellular = cell; self?.lock.unlock()
+            let poor = path.status == .satisfied && (path.linkQuality == .minimal || path.linkQuality == .low)
+            self?.lock.lock(); self?._cellular = cell; self?._lowQuality = poor; self?.lock.unlock()
         }
         monitor.start(queue: DispatchQueue(label: "douduo.netpath"))
     }
@@ -230,6 +275,14 @@ final class DYStreamStore: @unchecked Sendable {
     /// 部分缓存最多留多少条（按最近使用淘汰）
     static let keep = 30
 
+    /// 弱网：实测下行 < 200KB/s（1.6Mbps），或还没样本但系统说链路很差。
+    /// 用来收紧下载前瞻（别预下太多把起播饿死），与选档的阈值独立。
+    static var weakNetwork: Bool {
+        let kbps = DYNetSpeed.shared.kbps
+        if kbps > 0 { return kbps < 200 }
+        return DYNetPath.shared.lowQuality
+    }
+
     private let lock = NSLock()
     private var entries: [String: DYStreamEntry] = [:]
     private var items: [String: DYAweme] = [:]
@@ -240,13 +293,23 @@ final class DYStreamStore: @unchecked Sendable {
     /// 本次运行网络总下载量（日志对比用）
     @Published private(set) var sessionBytes: Int64 = 0
 
-    /// 登记一条并返回缓存 key。省流量模式（用流量时）优先用低一档的地址（抖音给的 H.265 档通常一半码率）
+    /// 登记一条并返回缓存 key。
+    /// 三档：hd（默认）/ saver（蜂窝省流量，≥540p 最低码率）/ low（实测带宽顶不住时，可能 240p）。
+    /// 弱网降档是这次新加的：以前只有「省流量」一个降档理由，网速再慢也照最高档拉，
+    /// 起播必然超时、重试还是同一档，于是「标题弹幕都在、画面永远黑」。
     @discardableResult
     func register(_ item: DYAweme, remote: URL) -> String {
-        let saver = DYStream.saving ? item.playSaver.flatMap(URL.init(string:)) : nil
-        let key = saver != nil ? item.id + "~s" : item.id
-        var sources = [saver, remote, item.play.flatMap(URL.init(string:)), item.playAlt.flatMap(URL.init(string:))].compactMap { $0 }
+        let tier = choseTier(item)
+        let tiered: URL?
+        switch tier {
+        case .low: tiered = item.playLow.flatMap(URL.init(string:))
+        case .saver: tiered = item.playSaver.flatMap(URL.init(string:))
+        case .hd: tiered = nil
+        }
+        let key = item.id + (tiered != nil ? tier.suffix : "")
+        var sources = [tiered, remote, item.play.flatMap(URL.init(string:)), item.playAlt.flatMap(URL.init(string:))].compactMap { $0 }
         var seen = Set<URL>(); sources = sources.filter { seen.insert($0).inserted }
+        logTierChange(item, tier, key: key)
         lock.lock(); defer { lock.unlock() }
         items[item.id] = item
         if let e = entries[key] { e.item = item; e.sources = sources; e.lastUsed = Date(); return key }
@@ -255,6 +318,68 @@ final class DYStreamStore: @unchecked Sendable {
         entries[key] = e
         return key
     }
+
+    // MARK: 档位决策
+
+    private let tierLock = NSLock()
+    /// 起播失败后钉到最低档的条目（只在本进程内有效）
+    private var forcedLow: Set<String> = []
+    /// 钉下去的时间：5 分钟后带宽明显回来了就自动解除（否则这条以后永远 240p）
+    private var forcedLowAt: [String: Date] = [:]
+    /// 已经记过日志的档位，避免每次 register 刷屏
+    private var loggedTier: [String: DYStreamTier] = [:]
+
+    /// 起播失败 / 一直黑屏：把这条钉到最低码率档，返回是否真的换了档。
+    /// 没换档（本来就在最低档 / 只有一档）返回 false，调用方按老逻辑重试即可。
+    @discardableResult
+    func downgrade(_ id: String) -> Bool {
+        guard let item = item(id), let low = item.playLow, low != (item.play ?? item.playAlt) else { return false }
+        tierLock.lock(); defer { tierLock.unlock() }
+        guard forcedLow.insert(id).inserted else { return false }
+        forcedLowAt[id] = Date()
+        return true
+    }
+
+    func isDowngraded(_ id: String) -> Bool { tierLock.lock(); defer { tierLock.unlock() }; return forcedLow.contains(id) }
+
+    private func choseTier(_ item: DYAweme) -> DYStreamTier {
+        let low = item.playLow, top = item.play ?? item.playAlt
+        let canLow = low != nil && low != top
+        let measured = DYNetSpeed.shared.kbps * 8
+        let need = Double(item.bitrate ?? 0)
+        if canLow {
+            tierLock.lock()
+            var forced = forcedLow.contains(item.id)
+            let age = Date().timeIntervalSince(forcedLowAt[item.id] ?? .distantPast)
+            tierLock.unlock()
+            // 降过档的条目：5 分钟后带宽明显回来了就解除，别让这条以后永远低清
+            if forced, age > 300, measured > 0, need > 0, measured > need * 1.3 {
+                tierLock.lock(); forcedLow.remove(item.id); forcedLowAt[item.id] = nil; tierLock.unlock()
+                forced = false
+            }
+            if forced { return .low }
+            // 码率（kbps） vs 实测带宽（KB/s × 8），留 15% 余量。
+            // 实测 120KB/s ≈ 960kbps，而 540p 档常在 900kbps 上下——正好是「连得上、但永远等缓冲」的区间，
+            // 这种时候只有 240/360p 能真正播起来。
+            if measured > 0, need > 0, need > measured * 0.85 { return .low }
+            // 冷启动还没有实测样本：系统说链路很差就先按弱网来，别让第一条先黑 20 秒
+            if measured == 0, DYNetPath.shared.lowQuality { return .low }
+        }
+        if DYStream.saving, item.playSaver != nil { return .saver }
+        return .hd
+    }
+
+    private func logTierChange(_ item: DYAweme, _ tier: DYStreamTier, key: String) {
+        tierLock.lock()
+        let old = loggedTier[item.id]
+        if old != tier { loggedTier[item.id] = tier }
+        tierLock.unlock()
+        if old == nil, tier == .hd { return }
+        guard old != tier else { return }
+        let measured = Int(DYNetSpeed.shared.kbps * 8)
+        DYLiveModel.log("DDTIER \(item.id.suffix(6)) \(old?.name ?? "-")→\(tier.name) key=\(key.suffix(8)) need=\(item.bitrate ?? 0)kbps low=\(item.bitrateLow ?? 0)kbps measured=\(measured)kbps")
+    }
+
 
     func item(_ id: String) -> DYAweme? { lock.lock(); defer { lock.unlock() }; return items[id] }
 
@@ -321,7 +446,7 @@ final class DYStreamStore: @unchecked Sendable {
     private func logLeave(_ list: [DYStreamEntry]) {
         for e in list {
             e.lock.lock(); let got = e.fetched, total = e.total ?? 0, have = DYStreamPlan.covered(e.ranges); e.lock.unlock()
-            DYLiveModel.log("DDSTREAM leave \(e.id.suffix(6)) key=\(e.key == e.id ? "hd" : "saver") net=\(got / 1024)KB have=\(have / 1024)KB total=\(total / 1024)KB watched=\(Int(position(e.id) ?? 0))/\(Int(e.item.duration))s session=\(sessionBytes / 1024 / 1024)MB")
+            DYLiveModel.log("DDSTREAM leave \(e.id.suffix(6)) key=\(Self.name(forKey: e.key)) net=\(got / 1024)KB have=\(have / 1024)KB total=\(total / 1024)KB watched=\(Int(position(e.id) ?? 0))/\(Int(e.item.duration))s session=\(sessionBytes / 1024 / 1024)MB")
         }
     }
 
@@ -341,6 +466,13 @@ final class DYStreamStore: @unchecked Sendable {
 
     func isCurrent(_ id: String) -> Bool { lock.lock(); defer { lock.unlock() }; return currentID == id }
 
+    /// 缓存文件名 → 档位名（日志 / 诊断用）
+    static func name(forKey key: String) -> String {
+        if key.hasSuffix("~l") { return "low" }
+        if key.hasSuffix("~s") { return "saver" }
+        return "hd"
+    }
+
     /// 起播慢诊断（DDWAIT）：这条的边下边播状态——本地有哪些段、哪些在下、允许下到哪、是不是在「饿」
     func debugLine(forVideo id: String) -> String {
         guard let e = entry(forVideo: id) else { return "stream=none" }
@@ -349,7 +481,7 @@ final class DYStreamStore: @unchecked Sendable {
         e.lock.lock(); defer { e.lock.unlock() }
         func kb(_ r: Range<Int64>) -> String { "\(r.lowerBound / 1024)-\(r.upperBound / 1024)" }
         let total = e.total.map { "\($0 / 1024)KB" } ?? "?"
-        return "key=\(e.key == e.id ? "hd" : "saver") total=\(total) moovEnd=\(e.mediaStart.map { "\($0 / 1024)KB" } ?? "?") have=[\(e.ranges.map(kb).joined(separator: ","))] inflight=[\(e.inflight.map(kb).joined(separator: ","))] horizon=\(horizon) starving=\(starving) pumping=\(e.pumping) windows=\(e.windows.count)"
+        return "key=\(Self.name(forKey: e.key)) total=\(total) moovEnd=\(e.mediaStart.map { "\($0 / 1024)KB" } ?? "?") have=[\(e.ranges.map(kb).joined(separator: ","))] inflight=[\(e.inflight.map(kb).joined(separator: ","))] horizon=\(horizon) starving=\(starving) pumping=\(e.pumping) windows=\(e.windows.count)"
     }
     func position(_ id: String) -> Double? { lock.lock(); defer { lock.unlock() }; return playhead[id] }
 
@@ -360,11 +492,14 @@ final class DYStreamStore: @unchecked Sendable {
         e.lock.lock(); let shape = e.shape; e.lock.unlock()
         guard let shape else { return nil }
         return DYStreamPlan.horizon(shape: shape, playhead: position(e.id), current: isCurrent(e.id),
-                                    cellular: DYNetPath.shared.cellular)
+                                    cellular: DYNetPath.shared.cellular, weak: Self.weakNetwork)
     }
 
-    /// 下完整条：硬链接成正式缓存（DYVideoCache 的 <id>.mp4，不多占空间），之后直接本地播
+    /// 下完整条：硬链接成正式缓存（DYVideoCache 的 <id>.mp4，不多占空间），之后直接本地播。
+    /// 最低码率档（~l）不收：收成 <id>.mp4 之后这条以后永远以 240p 播，换回 Wi-Fi 也不会恢复；
+    /// 半截图留在 dd-videos 里照样能复用，不亏。
     func finishIfComplete(_ e: DYStreamEntry) {
+        guard !e.key.hasSuffix("~l") else { return }
         e.lock.lock(); let done = e.complete && !e.adopted, total = e.total ?? 0
         if done { e.adopted = true }
         e.lock.unlock()
@@ -854,12 +989,29 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
     private func ensureInfo(_ e: DYStreamEntry) async throws {
         e.lock.lock()
         if e.total != nil { e.lock.unlock(); return }
+        let probe = 0..<DYStreamPlan.probeBytes
         let t: Task<Void, Error>
         if let running = e.infoTask { t = running } else {
-            t = Task { try await self.download(e, 0..<DYStreamPlan.probeBytes, sink: nil) }
+            // 登记 inflight：这段由 probe 下，serve / pump 不要重复拉（弱网下重复 512KB 就是 4 秒）
+            if !e.inflight.contains(where: { $0 == probe }) { e.inflight.append(probe) }
+            t = Task {
+                defer { e.lock.lock(); e.inflight.removeAll { $0 == probe }; e.lock.unlock() }
+                try await self.download(e, probe, sink: nil)
+            }
             e.infoTask = t
         }
         e.lock.unlock()
+        // 总大小在响应头（Content-Range: bytes 0-524287/12345678）里就带了，不必等 512KB 下完。
+        // 以前这里等整段下完才回 contentLength：实测 120KB/s 时要 4 秒多，起播看门狗 5 秒就判死，
+        // 重建后又从头下同一段，永远起不来——「标题弹幕都在、画面一直黑」的直接原因。
+        // probe 在后台继续下，serve 每 64KB 落盘一次就顺着往播放器喂，不白等。
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            e.lock.lock(); let got = e.total; e.lock.unlock()
+            if got != nil { return }
+            if t.isCancelled { break }
+            try? await Task.sleep(nanoseconds: 30_000_000)
+        }
         do { try await t.value } catch {
             e.lock.lock(); if e.infoTask == t { e.infoTask = nil }; e.lock.unlock()
             throw error
@@ -902,7 +1054,10 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
                     if DYStreamStore.shared.isCurrent(e.id) {
                         let ms = max(1, Int(Date().timeIntervalSince(netT0) * 1000))
                         let kb = (range.upperBound - range.lowerBound) / 1024
-                        DYLiveModel.log("DDSTREAMNET \(e.id.suffix(6)) \((resp as? HTTPURLResponse)?.statusCode ?? -1) at=\(range.lowerBound / 1024)KB len=\(kb)KB ttfb=\(ttfb)ms total=\(ms)ms \(kb * 1000 / Int64(ms))KB/s sink=\(sink != nil)")
+                        // 实测带宽喂给档位决策：下一段 / 下一条就知道该不该降到 240p
+                        let kbps = Double(kb) * 1000 / Double(ms)
+                        DYNetSpeed.shared.note(kbps, bytes: kb * 1024, ms: ms)
+                        DYLiveModel.log("DDSTREAMNET \(e.id.suffix(6)) \((resp as? HTTPURLResponse)?.statusCode ?? -1) at=\(range.lowerBound / 1024)KB len=\(kb)KB ttfb=\(ttfb)ms total=\(ms)ms \(Int(kbps))KB/s sink=\(sink != nil)")
                     }
                 }
                 guard let http = resp as? HTTPURLResponse, http.statusCode == 206 || http.statusCode == 200 else {

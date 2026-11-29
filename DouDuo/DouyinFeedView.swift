@@ -27,6 +27,13 @@ struct DYAweme: Identifiable, Codable, Equatable, Sendable {
     var playFast: String? = nil
     /// 省流量档：≥540p 里码率最低的一档（多为 H.265，约为高清的一半），用流量时边下边播用它
     var playSaver: String? = nil
+    /// 弱网档：所有能解的档里码率最低的那个（不限分辨率，可能是 240p / 360p）。
+    /// 实测带宽顶不住当前档时（起播就卡 / 一直黑屏）切它，落盘速度不够时高清永远起不来。
+    var playLow: String? = nil
+    /// 主档码率（kbps）与弱网档码率，用来和实测带宽比较决定要不要降档。
+    /// 用 Optional：旧缓存 JSON 里没有这两个键，非可选会解码失败、整份历史缓存作废。
+    var bitrate: Int? = nil
+    var bitrateLow: Int? = nil
     /// 选中的清晰度说明（调试日志用）
     var q: String? = nil
     let cover: String?
@@ -1134,9 +1141,22 @@ final class DouyinBridge: NSObject, ObservableObject, WKNavigationDelegate {
       return rs[0] || null;
     };
     // 省流量档：≥540p、非弱网档里码率最低的（H.265 优先，同画质约省一半）
+    // 以前找不到 ≥540p 的正常档就返回 null，播放回落成最高档——老视频 / 只有一档的作品在弱网下必卡。
+    // 现在按「正常 ≥540 → 任意 ≥540 → 任意档」逐级兜底。
     const saverRate = v => {
-      const rs = (v.bit_rate || []).filter(r => r && withAudio(r) && r.play_addr && r.play_addr.url_list && r.play_addr.url_list.length
-        && resOf(r) >= 540 && !/adapt_lowest|lower/i.test(r.gear_name || ''));
+      const all = (v.bit_rate || []).filter(r => r && withAudio(r) && r.play_addr && r.play_addr.url_list && r.play_addr.url_list.length);
+      const normal = all.filter(r => !/adapt_lowest|lower/i.test(r.gear_name || ''));
+      const pool = normal.filter(r => resOf(r) >= 540).length ? normal.filter(r => resOf(r) >= 540)
+                 : all.filter(r => resOf(r) >= 540).length ? all.filter(r => resOf(r) >= 540)
+                 : (normal.length ? normal : all);
+      pool.sort((a, b) => (a.bit_rate || 0) - (b.bit_rate || 0));
+      return pool[0] || null;
+    };
+    // 弱网档：所有能解的档里码率最低的那个，不限分辨率（240p / 360p 也算）。
+    // adapt_lowest_* 正是抖音给弱网准备的自适应低档，这里要的就是它，不再排除。
+    // 实测 120KB/s（≈1Mbps）时 540p 仍起不来，只有 240/360p 才够。
+    const lowRate = v => {
+      const rs = (v.bit_rate || []).filter(r => r && withAudio(r) && r.play_addr && r.play_addr.url_list && r.play_addr.url_list.length);
       rs.sort((a, b) => (a.bit_rate || 0) - (b.bit_rate || 0));
       return rs[0] || null;
     };
@@ -1149,6 +1169,7 @@ final class DouyinBridge: NSObject, ObservableObject, WKNavigationDelegate {
       // 最优档没有重定向地址时，退而求其次找任意一档的重定向地址（直连 CDN 现在 403，不能用来起播）
       const anyRedirect = pickRedirect(br ? br.play_addr.url_list : urls) || pickRedirect(allURLs);
       const fr = fastRate(v), fast = fr ? pickPlay(fr.play_addr.url_list) : null;
+      const lr = lowRate(v), low = lr ? (pickRedirect(lr.play_addr.url_list) || pickPlay(lr.play_addr.url_list)) : null;
       const pd = v.play_addr || {};
       return {
         id: String(a.aweme_id), desc: a.desc || '',
@@ -1160,6 +1181,10 @@ final class DouyinBridge: NSObject, ObservableObject, WKNavigationDelegate {
         playAlt: best || def,
         playFast: fast && fast !== (best || def) ? fast : null,
         playSaver: (() => { const r = saverRate(v); return r ? (pickRedirect(r.play_addr.url_list) || pickPlay(r.play_addr.url_list)) : null; })(),
+        // 弱网档（最低码率，可能是 240p）：实测带宽顶不住当前档时切它
+        playLow: low,
+        bitrate: br ? Math.round((br.bit_rate || 0) / 1000) : 0,
+        bitrateLow: lr ? Math.round((lr.bit_rate || 0) / 1000) : 0,
         q: (br ? (br.gear_name || '?') + ' ' + resOf(br) + 'p h265=' + (br.is_h265 ? 1 : 0) + ' ' + Math.round((br.bit_rate || 0) / 1000) + 'k' : 'nolist')
           + ' | def ' + (pd.width || 0) + 'x' + (pd.height || 0) + ' | gears ' + (v.bit_rate || []).map(r => (r.gear_name || '?') + ':' + Math.round((r.bit_rate || 0) / 1000) + 'k' + (r.is_h265 ? 'h' : '')).join(','),
         // origin_cover = 原比例首帧（竖屏就是竖的）；cover 是网页推荐用的 4:3 横版裁切，会让竖屏视频先显示成横的
