@@ -722,18 +722,17 @@ struct DYMessagesScreen: View {
                         // iOS 27.1+ 简洁/极简：返回 / 分类 / 更多 / 我的 全在自绘右侧栏（messageRail），样式和位置跟视频页右侧栏一致。
                         // 经典模式：系统竖栏本身有 我的/消息/首页 Tab，再画一根栏会叠在同一列 →
                         // 返回、分类、更多改成系统竖栏里的项，由系统跟 Tab 一起排（同视频页经典模式），「我的」用系统 Tab 那个。
-                        if #unavailable(iOS 27.1) {
+                        // iOS 15 的 ToolbarContentBuilder 不支持 if 包 ToolbarItem，
+                        // 把条件挪进 ToolbarItem 内部（ViewBuilder 的 if 老系统支持）。
+                        ToolbarItem(placement: .cancellationAction) {
                             if !navigation.hasDetail && (chromeModeRaw != DDChromeMode.duoClassic.rawValue || onClose != nil) {
-                                ToolbarItem(placement: .cancellationAction) { rootBackButton }
-                            }
-                            if navigation.hasDetail {
-                                ToolbarItem(placement: .cancellationAction) { detailBackButton }
+                                rootBackButton
+                            } else if navigation.hasDetail {
+                                detailBackButton
                             }
                         }
-                        if navigation.isChat {
-                            if #unavailable(iOS 27.1) {
-                                ToolbarItem(placement: .primaryAction) { chatOptionsButton }
-                            }
+                        ToolbarItem(placement: .primaryAction) {
+                            if navigation.isChat { chatOptionsButton }
                         }
                     }
             }

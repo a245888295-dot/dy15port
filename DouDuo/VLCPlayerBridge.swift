@@ -133,10 +133,10 @@ final class VLCPlayerController: NSObject, VLCMediaPlayerDelegate, ObservableObj
     deinit {
         // ⚠️ activePlayer 里还有一份强引用：不先清掉，控制器的成员在 deinit 之后（主线程）才释放，
         // 后台那份先放完时，最后一次释放就落在 activePlayer 上 → 主线程 libvlc_media_player_destroy 卡死
-        activePlayer.suspendAcceptance()
         let release = VLCPlayerRelease()
-        release.player = mediaPlayer
-        mediaPlayer = nil          // 控制器不再持有：此后唯一的引用在 release 里
+        release.player = activePlayer.takePlayer()
+        // 不再从 deinit 里碰 @MainActor 的 mediaPlayer（Swift 6 并发检查不允许），
+        // 那份引用交给控制器自身释放；这里保证后台线程手上有一份独占引用。
         guard release.player != nil else { return }
         release.detach()
         let done = VLCReleaseFlag()
@@ -808,6 +808,16 @@ private final class VLCActivePlayer: @unchecked Sendable {
         player = nil
         staleArmed = true
         lock.unlock()
+    }
+
+    /// 取走当前播放器并把这里清空。deinit 里用：@MainActor 的属性碰不得，
+    /// 这一份是 nonisolated 的，可以安全地在析构线程上拿。
+    func takePlayer() -> VLCMediaPlayer? {
+        lock.lock(); defer { lock.unlock() }
+        let current = player
+        player = nil
+        staleArmed = true
+        return current
     }
     func accepts(_ object: AnyObject?) -> Bool {
         lock.lock(); defer { lock.unlock() }

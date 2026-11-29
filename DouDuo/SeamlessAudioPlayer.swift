@@ -268,8 +268,10 @@ final class DDAudioStream {
     @Published private(set) var reachedEOF = false
 
     private var audioTrack: AVAssetTrack?
-    private var generator: AVSampleBufferGenerator?
-    private var cursor: AVSampleCursor?
+    // AVSampleBufferGenerator / AVSampleCursor 是 iOS 16 才有的类型，声明成 AnyObject 存，
+    // 只在 iOS 16 分支里 cast 回来用；iOS 15 上 prepare 直接返回 unsupported。
+    private var generator: AnyObject?
+    private var cursor: AnyObject?
     private var converter: AVAudioConverter?
     private var packetQueue: [CMSampleBuffer] = []
     private var predecoded: [AVAudioPCMBuffer] = []
@@ -301,6 +303,12 @@ final class DDAudioStream {
     }
 
     private func doPrepare(videoItem: AVPlayerItem?, prewarm: Bool) async -> PrepState {
+        // 无缝音频依赖 iOS 16 的 AVSampleCursor + AVSampleBufferGenerator。
+        // iOS 15 上直接判为不支持：视频照常播自己的音轨，只是换条时会有一下断音。
+        guard #available(iOS 16.0, *) else {
+            state = .unsupported
+            return .unsupported
+        }
         let startEpoch = epoch
         do {
             let tracks = try await asset.loadTracks(withMediaType: .audio)
@@ -372,6 +380,7 @@ final class DDAudioStream {
         converter?.reset()
         reachedEOF = false
 
+        guard #available(iOS 16.0, *) else { return }
         let target = CMTime(seconds: max(0, seconds), preferredTimescale: 60000)
         if let newCursor = audioTrack.makeSampleCursor(presentationTimeStamp: target) {
             let refresh = newCursor.samplesRequiredForDecoderRefresh
@@ -392,9 +401,12 @@ final class DDAudioStream {
     }
 
     private func decodeNextChunk(expectedEpoch: UInt64) async -> AVAudioPCMBuffer? {
+        guard #available(iOS 16.0, *) else { return nil }
         guard state == .ready,
               epoch == expectedEpoch,
-              let generator, let cursor, let converter, let pcmFormat else { return nil }
+              let generator = generator as? AVSampleBufferGenerator,
+              let cursor = cursor as? AVSampleCursor,
+              let converter, let pcmFormat else { return nil }
 
         if packetQueue.isEmpty && !reachedEOF {
             let batch = generator.makeBatch()

@@ -754,7 +754,10 @@ struct PlayerPage: View {
             // 同一条视频的播放器被 SwiftUI 重建（内屏开关侧栏评论）：接上旧实例的实时进度，不从头播
             if isActive, player == nil, vlc == nil, offlineContext?.inLibrary != true {
                 handoffPosition = DDNowPlaying.handoff(id, to: playbackID)
-                DYLiveModel.log("DDB13 setup \(id.suffix(6)) handoff=\(handoffPosition.map { String(format: "%.2f", $0) } ?? "nil") resume=\(resumePosition.map { String(format: "%.2f", $0) } ?? "nil") now=\(DDNowPlaying.id.suffix(6))@\(String(format: "%.2f", DDNowPlaying.time))")
+                let handoffText = handoffPosition.map { String(format: "%.2f", $0) } ?? "nil"
+                let resumeText = resumePosition.map { String(format: "%.2f", $0) } ?? "nil"
+                let nowText = String(format: "%.2f", DDNowPlaying.time)
+                DYLiveModel.log("DDB13 setup \(id.suffix(6)) handoff=\(handoffText) resume=\(resumeText) now=\(DDNowPlaying.id.suffix(6))@\(nowText)")
             }
             if player == nil, vlc == nil {
                 // 动画帧里不建播放器：非当前页延迟到滑动结束后再建（抖音也是提前预渲染，不在滑动那一帧做）

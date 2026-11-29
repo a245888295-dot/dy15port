@@ -4723,7 +4723,7 @@ struct DYClassicVideoPage: View {
         .overlay(alignment: .bottom) {
             if dm.showInput { DYDanmakuBar(model: dm, focused: $danmakuFocused, onSend: sendDanmaku).padding(.bottom, max(insets.bottom, 0) + 4) }
         }
-         { old, new in !old && new }
+        .onChange(of: dm.showInput) { new in if new { danmakuFocused = true } }
         .dyBottomSheet(isPresented: $showShare, kind: .share) {
             DYForwardScreen(item: item, fromOfflineLibrary: usesOfflineFile,
                             onlineActionsAllowed: offlinePlayback?.onlineActionsAllowed != false)

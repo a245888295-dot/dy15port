@@ -25,7 +25,7 @@ final class DYSearchSession: Identifiable, ObservableObject {
     init(query: String = "") { initialQuery = query }
 
     static func transition(_ update: () -> Void) {
-        @Published var transaction = Transaction(animation: nil)
+        var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction, update)
     }

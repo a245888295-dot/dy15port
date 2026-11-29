@@ -68,7 +68,7 @@ enum DYScrollPhase {
 extension View {
     /// iOS 18 的 onScrollPhaseChange：iOS 15 上退化成空实现，
     /// 依赖它的「滚动中暂停预加载」等优化失效，但不影响播放本身。
-    func onScrollPhaseChangeCompat(_ action: @escaping (DYScrollPhase) -> Void) -> some View {
+    func onScrollPhaseChangeCompat(_ action: @escaping (DYScrollPhase, DYScrollPhase) -> Void) -> some View {
         self
     }
 }

@@ -157,7 +157,7 @@ final class FCFeedbackStore: ObservableObject {
         defer { refreshing = false }
         do {
             let st = try await FCFeedbackAPI.status(open.compactMap { r in r.token.map { (r.id, $0) } })
-            @Published var changed = false
+            var changed = false
             for s in st {
                 guard let i = records.firstIndex(where: { $0.id == s.id }),
                       let status = FCFeedbackRecord.Status(rawValue: s.status) else { continue }
@@ -284,8 +284,8 @@ final class FCFeedbackDraft: ObservableObject {
     static func shot(_ img: UIImage, raw: Data) -> Shot {
         let isPNG = raw.starts(with: [0x89, 0x50, 0x4E, 0x47]), isJPEG = raw.starts(with: [0xFF, 0xD8])
         if (isPNG || isJPEG) && raw.count <= 4 * 1024 * 1024 { return Shot(image: img, data: raw, type: isPNG ? "image/png" : "image/jpeg") }
-        @Published var q: CGFloat = 0.85
-        @Published var d = img.jpegData(compressionQuality: q) ?? Data()
+        var q: CGFloat = 0.85
+        var d = img.jpegData(compressionQuality: q) ?? Data()
         while d.count > 4 * 1024 * 1024 && q > 0.3 { q -= 0.15; d = img.jpegData(compressionQuality: q) ?? d }
         return Shot(image: img, data: d, type: "image/jpeg")
     }
@@ -311,7 +311,12 @@ final class FCFeedbackDraft: ObservableObject {
         let gen = AVAssetImageGenerator(asset: asset)
         gen.appliesPreferredTrackTransform = true
         gen.maximumSize = CGSize(width: 300, height: 300)
-        let thumb = (try? await gen.image(at: CMTime(seconds: min(0.5, duration / 2), preferredTimescale: 600)).image).map { UIImage(cgImage: $0) }
+        // iOS 16 的 image(at:) 在 iOS 15 没有，用同步的 copyCGImage 在后台线程取
+        let at = CMTime(seconds: min(0.5, duration / 2), preferredTimescale: 600)
+        let thumb: UIImage? = await Task.detached(priority: .userInitiated) {
+            guard let cg = try? gen.copyCGImage(at: at, actualTime: nil) else { return nil }
+            return UIImage(cgImage: cg)
+        }.value
         guard video?.id == id else { return }
         video = Video(id: id, url: url, thumb: thumb, duration: duration, originalBytes: bytes, bytes: bytes,
                       progress: bytes > FCVideoCompressor.threshold ? 0 : nil)
