@@ -744,7 +744,6 @@ struct PlayerPage: View {
             do { try await Task.sleep(nanoseconds: UInt64(4) * 1_000_000_000) } catch { return }
             offlineBadgeVisible = false
         }
-         { old, new in !old && new }
         .onAppear {
             let life = pageLife
             life.alive = true
@@ -873,7 +872,7 @@ struct PlayerPage: View {
             guard let p = player, vlc == nil else { return }
             bindSeamlessAudio(to: p, initialPos: p.currentTime().seconds, active: isActive, playing: isPlaying)
         }
-        .onChange(of: rateBoost) { on in boost?.boosting = on }
+        .onChange(of: rateBoost) { on in boost?.boosting = on; if on { UIImpactFeedbackGenerator(style: .light).impactOccurred() } }
         // ⚠️ 不能在 current 的 setter 里直接推：setter 常在播放器时间回调里调，那个闭包捕获的是旧的 PlayerPage 副本，
         // 里面的 isActive 是挂回调时的值（预热时 = false）→ 极简模式进度环永远不动。
         // onReceive 每次都用当前这一版视图跑，且不会让 PlayerPage 整页重算。
