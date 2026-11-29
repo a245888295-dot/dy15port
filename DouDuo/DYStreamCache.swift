@@ -162,7 +162,7 @@ final class DYNetPath: @unchecked Sendable {
         #endif
         monitor.pathUpdateHandler = { [weak self] path in
             let cell = path.status == .satisfied && (path.isExpensive || path.usesInterfaceType(.cellular))
-            let poor = path.status == .satisfied && (path.linkQuality == .minimal || path.linkQuality == .low)
+            let poor = path.status == .satisfied && (path.linkQuality == NWPath.LinkQuality.minimal || path.linkQuality == NWPath.LinkQuality.low)
             self?.lock.lock(); self?._cellular = cell; self?._lowQuality = poor; self?.lock.unlock()
         }
         monitor.start(queue: DispatchQueue(label: "douduo.netpath"))
