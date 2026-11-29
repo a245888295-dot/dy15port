@@ -1804,6 +1804,8 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     /// 签名页和推荐流由 DouyinFeedScreen 持有，两套根视图共用：切换界面模式不重新连接、不换一批视频。
     @ObservedObject var bridge: DouyinBridge
     @ObservedObject var feed: DYFeedModel
+    /// 顶栏/底栏按它隐藏。不观察就会「进出沉浸后要等换一条视频重建视图才生效」。
+    @ObservedObject private var immersiveState = DYImmersiveState.shared
     @AppStorage(DYHashtagFilter.storageKey) private var blockedHashtags = ""
     @AppStorage(DYFeedExtras.liveKey) private var feedLiveOn = true
     @AppStorage(DYFeedExtras.adKey) private var feedAdsOn = true
@@ -1881,7 +1883,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     @State private var wideToken = UUID()
 
     private var immersiveOn: Bool {
-        DYImmersiveState.shared.on && tab != .live && !(tab == .recommend && current?.live != nil)
+        immersiveState.on && tab != .live && !(tab == .recommend && current?.live != nil)
     }
 
     private var chrome: some View {
@@ -4123,7 +4125,9 @@ struct DYUpstreamVideoPage: View {
     @ObservedObject private var peek = DDPeekInfo.shared
     /// 长按加速时右侧按钮/作者区淡出；这些控件按住也能触发加速（见 DYHoldBoost）。
     @StateObject private var boost = DYBoostControl()
-    private var immersive: DYImmersiveState { DYImmersiveState.shared }
+    /// 必须观察，不能只取 shared。以前这里是计算属性，`on` 变了视图不会重算，
+    /// 于是「点了沉浸没反应，滑到下一条才生效」——只有换条重建视图才会重新读一次状态。
+    @ObservedObject private var immersive = DYImmersiveState.shared
     private var immersed: Bool { immersive.on && onBack == nil }
 
     init(item: DYAweme, isCurrent: Bool, insets: EdgeInsets, resume: Double?, liked: Bool, collected: Bool,
@@ -4409,7 +4413,7 @@ struct DYUpstreamVideoPage: View {
                 .allowsHitTesting(!immersed)
                 .accessibilityHidden(immersed)
             if immersed {
-                DYImmersiveExitButton(tint: fg) { withAnimation(.easeOut(duration: 0.2)) { immersive.on = false } }
+                DYImmersiveExitButton(tint: fg) { immersive.set(false) }
             } else {
                 moreMenu(fg)
             }
@@ -4501,7 +4505,7 @@ struct DYUpstreamVideoPage: View {
             }
             if onBack == nil {
                 DYSystemImageButton(title: "沉浸模式", systemImage: "arrow.up.left.and.arrow.down.right") {
-                    withAnimation(.easeOut(duration: 0.2)) { immersive.on = true }
+                    immersive.set(true)
                 }
                 .accessibilityIdentifier("douyin.immersive")
             }

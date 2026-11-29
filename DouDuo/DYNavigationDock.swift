@@ -131,6 +131,17 @@ final class DYPlaybackVisibility: ObservableObject {
 final class DYImmersiveState: ObservableObject {
     static let shared = DYImmersiveState()
     @Published var on = false
+
+    /// 进出沉浸统一走这里。
+    /// 在 Menu / 按钮的 action 里同步改结构，SwiftUI 会把「正在消失的那个控件」连同手势一起拆掉，
+    /// 偶发崩溃（菜单还在关闭动画里就没了宿主）。挪到下一轮 runloop，让菜单先关、手势先结束。
+    func set(_ value: Bool) {
+        guard on != value else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if self.on != value { self.on = value }
+        }
+    }
 }
 
 struct DYImmersiveExitButton: View {
@@ -145,7 +156,6 @@ struct DYImmersiveExitButton: View {
                 .frame(width: DYRailCapsule.width, height: DYRailCapsule.width)
                 .contentShape(Circle())
                 .ddMediaGlassCircle()
-                .modifier(DYHiddenWhilePlaying(enabled: true))
                 .frame(width: DYRailCapsule.columnWidth)
         }
         .buttonStyle(.plain)

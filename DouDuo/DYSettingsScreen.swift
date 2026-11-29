@@ -24,6 +24,9 @@ struct DYSettingsScreen: View {
     @AppStorage(DYDanmakuPolicy.densityKey) private var density = DYDanmakuPolicy.Density.standard.rawValue
     @State private var cacheBytes: Int64?
     @State private var feedback = FCFeedbackStore.shared
+    /// 沉浸模式以前只能在播放页菜单里开，进了又只靠屏幕上那个图标退，
+    /// 图标一藏就只能瞎点。这里给一个永远能找到的开关。
+    @ObservedObject private var immersive = DYImmersiveState.shared
 
     private var accent: Color { theme.accent.color(for: scheme) }
     private var ambientOn: Binding<Bool> {
@@ -52,6 +55,11 @@ struct DYSettingsScreen: View {
                         }
                         .labelsHidden()
                         .accessibilityIdentifier("settings.chrome")
+                    }
+                    DDSettingRow(icon: "arrow.up.left.and.arrow.down.right", tint: .purple, title: "沉浸模式",
+                                 subtitle: "首页只留画面；这里是它唯一的固定开关") {
+                        Toggle("沉浸模式", isOn: $immersive.on).labelsHidden().tint(accent)
+                            .accessibilityIdentifier("settings.immersive")
                     }
                 } header: { Text("界面") }
 
