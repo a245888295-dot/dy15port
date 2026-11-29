@@ -112,11 +112,11 @@ struct DYSystemTabBar: ViewModifier {
     }
 }
 
-@MainActor @Observable
-final class DYClassicBarState {
+@MainActor 
+final class DYClassicBarState: ObservableObject {
     static let shared = DYClassicBarState()
-    private(set) var hidden: Set<DYMainTab> = []
-    var immersive = false
+    @Published private(set) var hidden: Set<DYMainTab> = []
+    @Published var immersive = false
     func set(_ tab: DYMainTab, hidden h: Bool) {
         if h { hidden.insert(tab) } else { hidden.remove(tab) }
     }
@@ -124,11 +124,11 @@ final class DYClassicBarState {
 
 let DYClassicBottomBarHeight: CGFloat = 50
 
-@MainActor @Observable
-final class DYPlaybackVisibility {
+@MainActor 
+final class DYPlaybackVisibility: ObservableObject {
     static let shared = DYPlaybackVisibility()
-    private(set) var paused = false
-    @ObservationIgnored private var owner: UUID?
+    @Published private(set) var paused = false
+    private var owner: UUID?
     func report(_ id: UUID, active: Bool, userPaused: Bool) {
         if active {
             owner = id
@@ -140,10 +140,10 @@ final class DYPlaybackVisibility {
     }
 }
 
-@MainActor @Observable
-final class DYImmersiveState {
+@MainActor 
+final class DYImmersiveState: ObservableObject {
     static let shared = DYImmersiveState()
-    var on = false
+    @Published var on = false
 }
 
 struct DYImmersiveExitButton: View {

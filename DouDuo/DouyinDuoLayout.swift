@@ -981,12 +981,12 @@ struct DYHingeStateRoot: ViewModifier {
 
 
 /// 窗口安全区缓存：body 只读缓存；真正去窗口取值放到下一轮主线程，有变化才写回（触发重画）。
-@MainActor @Observable
-final class DYWindowInsets {
+@MainActor 
+final class DYWindowInsets: ObservableObject {
     static let shared = DYWindowInsets()
-    private(set) var insets = UIEdgeInsets.zero
-    @ObservationIgnored private var pending = false
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @Published private(set) var insets = UIEdgeInsets.zero
+    private var pending = false
+    private var observers: [NSObjectProtocol] = []
 
     private init() {
         let nc = NotificationCenter.default

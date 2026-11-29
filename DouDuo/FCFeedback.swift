@@ -122,12 +122,12 @@ enum FCFeedbackStage {
     }
 }
 
-@MainActor @Observable
-final class FCFeedbackStore {
+@MainActor 
+final class FCFeedbackStore: ObservableObject {
     static let shared = FCFeedbackStore()
     private static let key = "fc.feedback.mine.v1"
-    private(set) var records: [FCFeedbackRecord] = []
-    private(set) var refreshing = false
+    @Published private(set) var records: [FCFeedbackRecord] = []
+    @Published private(set) var refreshing = false
     var unreadCount: Int { records.filter { $0.unread == true }.count }
 
     init() {
@@ -157,7 +157,7 @@ final class FCFeedbackStore {
         defer { refreshing = false }
         do {
             let st = try await FCFeedbackAPI.status(open.compactMap { r in r.token.map { (r.id, $0) } })
-            var changed = false
+            @Published var changed = false
             for s in st {
                 guard let i = records.firstIndex(where: { $0.id == s.id }),
                       let status = FCFeedbackRecord.Status(rawValue: s.status) else { continue }
@@ -200,7 +200,7 @@ enum FCFeedbackAPI {
 
     struct Form {
         private let boundary = "fc-" + UUID().uuidString
-        private(set) var body = Data()
+        @Published private(set) var body = Data()
         var contentType: String { "multipart/form-data; boundary=\(boundary)" }
         mutating func field(_ name: String, _ value: String) {
             body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
@@ -267,27 +267,27 @@ struct FCPickedMovie: Transferable {
     }
 }
 
-@MainActor @Observable
-final class FCFeedbackDraft {
+@MainActor 
+final class FCFeedbackDraft: ObservableObject {
     struct Shot: Identifiable { let id = UUID(); let image: UIImage; let data: Data; let type: String }
     struct Video: Identifiable {
-        var id = UUID()
-        var url: URL?
-        var thumb: UIImage?
-        var duration: Double = 0
-        var originalBytes = 0
-        var bytes = 0
-        var progress: Double?     // 压缩中 0…1
-        var compressed = false
-        var error: String?
+        @Published var id = UUID()
+        @Published var url: URL?
+        @Published var thumb: UIImage?
+        @Published var duration: Double = 0
+        @Published var originalBytes = 0
+        @Published var bytes = 0
+        @Published var progress: Double?     // 压缩中 0…1
+        @Published var compressed = false
+        @Published var error: String?
         var loading: Bool { url == nil }
     }
 
     static let maxShots = 3
     static let maxVideo = 40 * 1024 * 1024
-    var shots: [Shot] = []
-    var video: Video?
-    var notice: String?
+    @Published var shots: [Shot] = []
+    @Published var video: Video?
+    @Published var notice: String?
     var busy: Bool { video?.loading == true || video?.progress != nil }
     var slotsLeft: Int { Self.maxShots - shots.count + (video == nil ? 1 : 0) }
     var videoTooBig: Bool { (video?.bytes ?? 0) > Self.maxVideo && !busy }
@@ -311,8 +311,8 @@ final class FCFeedbackDraft {
     static func shot(_ img: UIImage, raw: Data) -> Shot {
         let isPNG = raw.starts(with: [0x89, 0x50, 0x4E, 0x47]), isJPEG = raw.starts(with: [0xFF, 0xD8])
         if (isPNG || isJPEG) && raw.count <= 4 * 1024 * 1024 { return Shot(image: img, data: raw, type: isPNG ? "image/png" : "image/jpeg") }
-        var q: CGFloat = 0.85
-        var d = img.jpegData(compressionQuality: q) ?? Data()
+        @Published var q: CGFloat = 0.85
+        @Published var d = img.jpegData(compressionQuality: q) ?? Data()
         while d.count > 4 * 1024 * 1024 && q > 0.3 { q -= 0.15; d = img.jpegData(compressionQuality: q) ?? d }
         return Shot(image: img, data: d, type: "image/jpeg")
     }
@@ -390,7 +390,7 @@ private let fcZH = Locale(identifier: "zh_CN")
 // MARK: - 附件区（反馈页 / 补充页共用）
 
 struct FCAttachmentSection: View {
-    @Bindable var draft: FCFeedbackDraft
+    @ObservedObject var draft: FCFeedbackDraft
     @State private var picks: [PhotosPickerItem] = []
     private let tile: CGFloat = 76
 

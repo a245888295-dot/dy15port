@@ -83,6 +83,11 @@ enum DDReleaseNotes {
 struct DDReleaseNotesSheet: View {
     enum Mode: Equatable { case update(DDUpdate), whatsNew(String) }
     let mode: Mode
+
+    private var isUpdateMode: Bool {
+        if case .update = mode { return true }
+        return false
+    }
     var onUpdate: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var text: String?
@@ -96,7 +101,7 @@ struct DDReleaseNotesSheet: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if case .update = mode {
+                    if isUpdateMode {
                         Text("新版本 \(version)（当前 \(DDUpdateChecker.currentVersion)）。打开电脑上的一键签就会自动装上新版，登录态会保留。还没装一键签的点「去一键签更新」到 oneduo.app 下载。")
                             .font(.subheadline).foregroundStyle(.secondary)
                             .padding(.bottom, 4)
@@ -123,7 +128,7 @@ struct DDReleaseNotesSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }.accessibilityIdentifier("whatsnew.close")
                 }
-                if case .update = mode {
+                if isUpdateMode {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("去一键签更新") { onUpdate?(); dismiss() }.accessibilityIdentifier("whatsnew.update")
                     }

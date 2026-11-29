@@ -1,31 +1,31 @@
 import SwiftUI
 
 /// Owned by the video host so moving between displays keeps the query and results.
-@Observable @MainActor
-final class DYSearchSession: Identifiable {
+@MainActor
+final class DYSearchSession: Identifiable, ObservableObject {
     let id = UUID()
     let initialQuery: String
-    var keyword = ""
-    var suggestions: [DYSug] = []
-    var hot: [DYHot] = []
-    var model: DYPagedModel?
-    var lastRun = ""
-    var initialized = false
+    @Published var keyword = ""
+    @Published var suggestions: [DYSug] = []
+    @Published var hot: [DYHot] = []
+    @Published var model: DYPagedModel?
+    @Published var lastRun = ""
+    @Published var initialized = false
     // Keep the host suspended through the result player's dismissal animation.
-    var presentsVideo = false
+    @Published var presentsVideo = false
     /// 分类：当前选中的标签、细分词、各分类自己的分页（切分类不重拉已拉过的）
-    var tab: DYSearchTab = .general
-    var chip: String?
-    var guide: [String] = []
-    var generalUsers: [DYSearchUser] = []
-    var users: DYSearchPager<DYSearchUser>?
-    var lives: DYSearchPager<DYLiveRoom>?
-    var videos: DYPagedModel?
+    @Published var tab: DYSearchTab = .general
+    @Published var chip: String?
+    @Published var guide: [String] = []
+    @Published var generalUsers: [DYSearchUser] = []
+    @Published var users: DYSearchPager<DYSearchUser>?
+    @Published var lives: DYSearchPager<DYLiveRoom>?
+    @Published var videos: DYPagedModel?
 
     init(query: String = "") { initialQuery = query }
 
     static func transition(_ update: () -> Void) {
-        var transaction = Transaction(animation: nil)
+        @Published var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction, update)
     }

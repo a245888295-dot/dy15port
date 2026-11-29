@@ -1298,15 +1298,15 @@ private struct DYBottomYKey: PreferenceKey {
 
 /// Lives with the presentation request so a window transfer can remount the
 /// player without restoring the original grid selection or losing progress.
-@Observable @MainActor
-final class DYListPlayback {
-    var items: [DYAweme]
-    var currentID: String?
-    var resume: [String: Double] = [:]
-    var liked: Set<String>
-    var collected: Set<String>
-    var loadingMore = false
-    @ObservationIgnored private var offlineCheckpoint: DYOfflineVideoStore.PlaybackCheckpoint?
+@MainActor
+final class DYListPlayback: ObservableObject {
+    @Published var items: [DYAweme]
+    @Published var currentID: String?
+    @Published var resume: [String: Double] = [:]
+    @Published var liked: Set<String>
+    @Published var collected: Set<String>
+    @Published var loadingMore = false
+    private var offlineCheckpoint: DYOfflineVideoStore.PlaybackCheckpoint?
 
     init(items: [DYAweme], start: Int) {
         self.items = items
@@ -1346,7 +1346,7 @@ struct DYListPlayer: View {
     @State private var searchIsSplit = false
     let bridge: DouyinBridge
     let title: String
-    @State private var playback: DYListPlayback
+    @StateObject private var playback: DYListPlayback
     /// 滚动位置单独一个状态：直接绑 currentID 的话，SwiftUI 在下一条滑过中线时就把它设成当前条并开播，
     /// 画面还在往上走就已经出声了。当前条只在收尾动画停住时（DYPagingSpeedBridge.didSettle）才切。
     @State private var scrollPos: String?
@@ -1393,7 +1393,7 @@ struct DYListPlayer: View {
         _networkIsOffline = State(initialValue: offlineLibrary && DYOfflineDownloads.shared.isOffline)
         self.hardStopOnDismiss = hardStopOnDismiss
         _showComments = State(initialValue: commentFocus != nil)
-        _playback = State(initialValue: playback)
+        _playback = StateObject(wrappedValue: playback)
         self.loadMore = loadMore
         self.onAuthor = onAuthor
     }
@@ -1503,9 +1503,8 @@ struct DYListPlayer: View {
     }
 
     @ViewBuilder private func pager(_ insets: EdgeInsets) -> some View {
-        @Bindable var playback = playback
         if offlineLibrary {
-            DYFeedPager(items: playback.items, currentID: $playback.currentID, scrollID: $scrollPos,
+            DYFeedPager(items: playback.items, currentID: Binding(get: { playback.currentID }, set: { playback.currentID = $0 }), scrollID: $scrollPos,
                         userScrolling: $userScrolling, scrollEndTask: $scrollEndTask) { item, _ in
                 page(item, insets: insets)
             }
@@ -1517,7 +1516,7 @@ struct DYListPlayer: View {
                     page(item, insets: insets)
                 })
                 .scrollTargetLayout()
-                .background(DYPagingSpeedBridge(ids: playback.items.map(\.id), currentID: $playback.currentID))
+                .background(DYPagingSpeedBridge(ids: playback.items.map(\.id), currentID: Binding(get: { playback.currentID }, set: { playback.currentID = $0 })))
             }
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $scrollPos, anchor: .center)
