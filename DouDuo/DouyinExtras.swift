@@ -1446,12 +1446,12 @@ struct DYListPlayer: View {
             networkIsOffline = offline
             if offline { showComments = false }
         }
-        .onChange(of: playback.currentID) { old, new in
+        .onChange(of: playback.currentID) { new in
             let old = lastCurrentID
             if new != nil { lastCurrentID = new }
             if new == nil, let old, playback.items.contains(where: { $0.id == old }) {
                 playback.currentID = old
-                return}
+                return
             }
             guard let i = playback.items.firstIndex(where: { $0.id == new }) else { return }
             if offlineLibrary {
