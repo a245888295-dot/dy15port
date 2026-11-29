@@ -162,7 +162,7 @@ struct DYStorageScreen: View {
                 Text(clearing ? "正在清理…" : "清理缓存")
                     .frame(maxWidth: .infinity, minHeight: 24)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.borderedProminent)
             .tint(Color(red: 1, green: 59.0 / 255, blue: 48.0 / 255))
             .buttonBorderShape(.capsule)
             .controlSize(.large)

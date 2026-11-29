@@ -105,8 +105,13 @@ actor DYVideoCache {
     }
 
     /// 调试日志用（不要求精确）
-    private static let downloadCount = Mutex(0)
-    nonisolated static var activeDownloads: Int { downloadCount.withLock { $0 } }
+    // iOS 18 的 Mutex 在 iOS 15 没有，用 NSLock 顶上（只用于日志计数，不追求精确）
+    private static var downloadCount = 0
+    private static let downloadLock = NSLock()
+    nonisolated static var activeDownloads: Int {
+        downloadLock.lock(); defer { downloadLock.unlock() }
+        return downloadCount
+    }
 
     private var entries: [Entry]
     private var job: Task<Void, Never>?
@@ -273,8 +278,8 @@ actor DYVideoCache {
     private func storeFull(_ item: DYAweme, fromHead head: URL? = nil) async {
         let fm = FileManager.default
         let t0 = Date()
-        Self.downloadCount.withLock { $0 += 1 }
-        defer { Self.downloadCount.withLock { $0 -= 1 } }
+        Self.downloadLock.lock(); Self.downloadCount += 1; Self.downloadLock.unlock()
+        defer { Self.downloadLock.lock(); Self.downloadCount -= 1; Self.downloadLock.unlock() }
 
         let urls = downloadURLs(item)
         for url in head == nil ? urls[...] : urls.prefix(1) {

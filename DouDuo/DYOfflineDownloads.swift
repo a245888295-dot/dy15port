@@ -52,7 +52,7 @@ final class DYOfflineDownloads: ObservableObject {
     private var retentionTimer: Task<Void, Never>?
     private var lastLibraryRevision = 0
     private var automaticTask = false
-    private var lastAutomaticAttempt: (target: Int, startedAt: ContinuousClock.Instant)?
+    private var lastAutomaticAttempt: (target: Int, startedAt: Date)?
     private var manuallyCleared = false
     private let monitor = NWPathMonitor()
 
@@ -133,8 +133,8 @@ final class DYOfflineDownloads: ObservableObject {
         let target = Self.downloadCounts.contains(preference) ? preference : Self.defaultDownloadTarget
         guard savedCount < target else { return }
         if let attempt = lastAutomaticAttempt, attempt.target == target,
-           attempt.startedAt.duration(to: .now) < .seconds(30 * 60) { return }
-        lastAutomaticAttempt = (target, .now)
+           Date().timeIntervalSince(attempt.startedAt) < 30 * 60 { return }
+        lastAutomaticAttempt = (target, Date())
         start(count: target, automatic: true, candidateSource: candidateSource)
     }
 

@@ -117,7 +117,6 @@ struct DYRailColumn<MoreMenu: View>: View {
         VStack(spacing: theme.media.actionGroupSpacing) {
             DYRailCapsule(slots: slots)
             Menu { more() } label: { DYRailMoreLabel(tint: tint) }
-                .menuStyle(.button)
                 .buttonStyle(.plain)
                 .accessibilityIdentifier(moreID)
         }

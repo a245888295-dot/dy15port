@@ -16,7 +16,6 @@ struct DYVideoMoreMenu: View {
                 // 和顶栏页签同一档阴影：亮色视频上白色三点不再「消失」
                 .themeShadow(.mediaLabel)
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
         .accessibilityLabel("更多")
         .accessibilityIdentifier("douyin.more")

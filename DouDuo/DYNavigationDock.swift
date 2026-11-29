@@ -58,11 +58,6 @@ struct DYHomeReselectionGuard: UIViewControllerRepresentable {
             previousDelegate = nil
         }
 
-        func tabBarController(_ controller: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-            if tab === controller.selectedTab && tab.title == DYMainTab.home.rawValue { return rejectHomeReselection() }
-            return previousDelegate?.tabBarController?(controller, shouldSelectTab: tab) ?? true
-        }
-
         func tabBarController(_ controller: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
             if viewController === controller.selectedViewController &&
                 viewController.tabBarItem.title == DYMainTab.home.rawValue { return rejectHomeReselection() }
@@ -191,7 +186,6 @@ struct DYClassicBottomBar<More: View>: View {
             if !immersive {
                 item("首页", .home)
                 Menu { more() } label: { label("更多", selected: false) }
-                    .menuStyle(.button)
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("douyin.more")
             }
@@ -384,9 +378,6 @@ struct DYNativeVideoActions: View {
                     }
                 })
             }
-            .axisBehavior(.verticalPreferred)
-            .visibilityPriority(.high)
-            .hidden(onBack == nil || verticalEdge == nil)
 
             // The stable controls anchor is independent of this group's size.
             // A new item identity invalidates the native cached fitting size.
@@ -410,10 +401,6 @@ struct DYNativeVideoActions: View {
                     .modifier(DYHoldBoostArea(control: actions.boost))
                 }
             }
-            .sharedBackgroundVisibility(.hidden)
-            .axisBehavior(.verticalPreferred)
-            .visibilityPriority(.high)
-            .hidden(actions == nil || verticalEdge == nil || isClean)
         }
         // Retain the last measured slot across navigation and sheets.
     }

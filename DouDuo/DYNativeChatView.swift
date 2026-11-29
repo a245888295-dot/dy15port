@@ -227,7 +227,7 @@ struct DYNativeChatView: View {
                     Text(e).font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .onChange(of: model.messages.last?.id) { _ in
+            .onChangeOfPrevious(model.messages.last?.id) { old, _ in
                 // 第一次出内容直接跳到底；之后来新消息才动画滚
                 if old == nil { proxy.scrollTo("bottom", anchor: .bottom) }
                 else { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) } }
@@ -277,7 +277,7 @@ struct DYNativeChatView: View {
             CachedAsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: {
                 Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(.secondary)
             }
-            .frame(width: 36, height: 36).clipShape(.circle)
+            .frame(width: 36, height: 36).clipShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
@@ -287,7 +287,7 @@ struct DYNativeChatView: View {
         CachedAsyncImage(url: DYAccountStore.shared.accounts.first(where: { $0.id == DYAccountStore.shared.currentID })?.avatar.flatMap(URL.init(string:))) { $0.resizable().scaledToFill() } placeholder: {
             Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(.secondary)
         }
-        .frame(width: 36, height: 36).clipShape(.circle)
+        .frame(width: 36, height: 36).clipShape(Circle())
         .accessibilityHidden(true)
     }
 
@@ -399,7 +399,7 @@ struct DYEncryptedImage: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(.rect(cornerRadius: 12))
-        .contentShape(.rect)
+        .contentShape(Rectangle())
         .onTapGesture { if let image { onOpen(image) } }
         .task(id: url) { await load() }
         .accessibilityLabel("图片")

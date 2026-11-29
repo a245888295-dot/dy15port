@@ -179,8 +179,8 @@ struct DYDMDirectIntent: Equatable {
 
 struct DYDMRouteState: Equatable {
     var route: String?
-    @Published private(set) var intentToken = 0
-    @Published private(set) var active: DYDMDirectIntent?
+    private(set) var intentToken = 0
+    private(set) var active: DYDMDirectIntent?
 
     mutating func apply(keep: Bool, routeID: String?) {
         if keep { return }

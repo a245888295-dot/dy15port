@@ -1212,7 +1212,7 @@ struct DYGrid: View {
                 }
                 onLoadMore()
             }
-            .onScrollPhaseChange { _, phase in
+            .onScrollPhaseChangeCompat { _, phase in
                 if loadOnlyOnUserScroll, phase == .interacting { userScrolled = true }
             }
             .overlay(alignment: .bottom) {

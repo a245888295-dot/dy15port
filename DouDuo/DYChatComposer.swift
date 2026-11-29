@@ -39,7 +39,7 @@ struct DYChatComposer: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 9).frame(height: 32)
                         .background(Capsule().fill(Color.white.opacity(0.12)))
-                        .contentShape(.rect)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .padding(.leading, 8)
@@ -143,7 +143,7 @@ struct DYChatComposer: View {
                     Image("MessageEmoji").resizable().scaledToFit().frame(width: 28, height: 28)
                 }
             }
-            .frame(width: 40, height: 44).contentShape(.rect)
+            .frame(width: 40, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(emojiOpen ? "收起表情" : "表情")
@@ -157,7 +157,7 @@ struct DYChatComposer: View {
             Task { await model.perform(action) }
         } label: {
             Image(image).resizable().scaledToFit().frame(width: size, height: size)
-                .frame(width: 40, height: 44).contentShape(.rect)
+                .frame(width: 40, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -181,7 +181,7 @@ private struct DYChatEmojiPanel: View {
                             Image(uiImage: img).resizable().scaledToFit()
                                 .frame(width: 30, height: 30)
                                 .frame(maxWidth: .infinity, minHeight: 40)
-                                .contentShape(.rect)
+                                .contentShape(Rectangle())
                         }
                     }
                     .buttonStyle(.plain)
@@ -196,7 +196,7 @@ private struct DYChatEmojiPanel: View {
         .overlay(alignment: .bottomTrailing) {
             Button(action: onDelete) {
                 Image(systemName: "delete.left").font(.system(size: 18, weight: .regular))
-                    .frame(width: 52, height: 36).contentShape(.rect)
+                    .frame(width: 52, height: 36).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             

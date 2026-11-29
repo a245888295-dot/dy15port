@@ -194,7 +194,7 @@ struct DDSettingRow<Trailing: View>: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 29, height: 29)
-                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(tint.dyGradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body).foregroundStyle(.primary)
                 if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
@@ -220,7 +220,7 @@ struct DDAboutScreen: View {
                     Image(systemName: "play.rectangle.on.rectangle.fill")
                         .font(.system(size: 34, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 72, height: 72)
-                        .background(theme.accent.color(for: scheme).gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .background(theme.accent.color(for: scheme).dyGradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     Text("DouDuo").font(.title2.weight(.bold))
                     Text("版本 \(DDAppVersion.display)")
                         .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)

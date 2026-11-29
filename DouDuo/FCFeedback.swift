@@ -200,7 +200,7 @@ enum FCFeedbackAPI {
 
     struct Form {
         private let boundary = "fc-" + UUID().uuidString
-        @Published private(set) var body = Data()
+        private(set) var body = Data()
         var contentType: String { "multipart/form-data; boundary=\(boundary)" }
         mutating func field(_ name: String, _ value: String) {
             body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
@@ -259,15 +259,15 @@ private final class FCUploadProgress: NSObject, URLSessionTaskDelegate, @uncheck
 final class FCFeedbackDraft: ObservableObject {
     struct Shot: Identifiable { let id = UUID(); let image: UIImage; let data: Data; let type: String }
     struct Video: Identifiable {
-        @Published var id = UUID()
-        @Published var url: URL?
-        @Published var thumb: UIImage?
-        @Published var duration: Double = 0
-        @Published var originalBytes = 0
-        @Published var bytes = 0
-        @Published var progress: Double?     // 压缩中 0…1
-        @Published var compressed = false
-        @Published var error: String?
+        var id = UUID()
+        var url: URL?
+        var thumb: UIImage?
+        var duration: Double = 0
+        var originalBytes = 0
+        var bytes = 0
+        var progress: Double?     // 压缩中 0…1
+        var compressed = false
+        var error: String?
         var loading: Bool { url == nil }
     }
 
@@ -697,7 +697,7 @@ struct FCLogRow: View {
             Image(systemName: "doc.text.magnifyingglass")
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 29, height: 29)
-                .background(Color.indigo.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(Color.indigo.dyGradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text("附带操作日志").font(.body).foregroundStyle(FCFeedbackApp.textPrimary)
                 Text(bytes.map { "最近的操作记录，约 \(fcBytes(min($0, 1_048_576)))" } ?? "暂时还没有日志")

@@ -853,7 +853,10 @@ struct DYMessagesScreen: View {
                         guard let s = v as? String, let comma = s.firstIndex(of: ",") else { return nil }
                         return Data(base64Encoded: String(s[s.index(after: comma)...]), options: .ignoreUnknownCharacters)
                     }
-                    DYLiveModel.log("DDPHOTO open n=\(urls.count) i=\(i) src=\(obj["src"] as? String ?? "-") shown=\(shown.compactMap { $0?.count }.map(String.init).joined(separator: ",")) sizes=\(obj["sizes"] as? String ?? "-")")
+                    let srcText = obj["src"] as? String ?? "-"
+                    let sizesText = obj["sizes"] as? String ?? "-"
+                    let shownText = shown.compactMap { $0?.count }.map(String.init).joined(separator: ",")
+                    DYLiveModel.log("DDPHOTO open n=\(urls.count) i=\(i) src=\(srcText) shown=\(shownText) sizes=\(sizesText)")
                     guard !urls.isEmpty || shown.contains(where: { $0 != nil }) else { return }
                     let pics = urls.isEmpty ? shown.map { _ in URL(string: "data:,")! } : urls
                     Task { @MainActor in self.photo = DYPhotoViewerTarget(urls: pics, start: i, fallbacks: shown) }
@@ -920,7 +923,7 @@ struct DYMessagesScreen: View {
                 do { try await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000) } catch { return }
             }
         }
-        .onChange(of: navigation.detail) { current in
+        .onChangeOfPrevious(navigation.detail) { old, current in
             // 只有真正退出分类才标已读；打开视频/作者弹层不算退出分类。
             guard old != current, case .category(let route) = old else { return }
             let seen = viewedGroups.removeValue(forKey: route) ?? []
@@ -944,7 +947,7 @@ struct DYMessagesScreen: View {
 
     /// Both panes keep their identity while resizing. Explicit widths make the
     /// divider authoritative; ArrangementView treats layout ratios as preferences.
-    @ContentBuilder
+    @ViewBuilder
     private var messageContent: some View {
         
             legacyMessageContent
@@ -987,7 +990,7 @@ struct DYMessagesScreen: View {
                         .accessibilityHidden(navigation.hasDetail && !split)
                     if split && !navigation.hasDetail {
                         DYContentUnavailableView("选择一条消息", systemImage: "bubble.left.and.bubble.right",
-                            description: Text("在左侧选择会话，继续聊天。"))
+                            description: "在左侧选择会话，继续聊天。")
                             .frame(width: detailWidth, height: geo.size.height)
                             .padding(.leading, listWidth)
                     }
@@ -2043,7 +2046,7 @@ struct DYMessagesScreen: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(selected ? theme.accent.color(for: scheme) : Color.primary)
                 .frame(width: 44, height: 44)
-                .contentShape(.rect)
+                .contentShape(Rectangle())
                 .overlay(alignment: .topTrailing) {
                     if badge > 0 {
                         Text(badge > 99 ? "99+" : String(badge)).font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
@@ -2078,7 +2081,7 @@ struct DYMessagesScreen: View {
                     .foregroundStyle(navigation.category == route ? theme.accent.color(for: scheme) : .primary)
             }
             .frame(maxWidth: .infinity, minHeight: 58)
-            .contentShape(.rect)
+            .contentShape(Rectangle())
         }
         .accessibilityIdentifier("douyin.messages.\(route)")
         .accessibilityValue(badge > 0 ? "\(badge) 条未读" : "")
@@ -2312,7 +2315,6 @@ struct DYNoticeListScreen: View {
             list
                 .navigationTitle(route.filterTitle(group))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarTitleMenu { filterChoices }
         }
     }
 

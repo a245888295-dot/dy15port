@@ -43,10 +43,10 @@ enum DYFollowLiveClassify {
 
 /// 推荐直播与「从关注列表点进的单一直播间」之间的切换。不保存房间正文。
 struct DYLiveVisit: Equatable {
-    @Published private(set) var roomIDs: [String] = []
-    @Published private(set) var currentID: String?
-    @Published private(set) var zoneID: String?
-    @Published private(set) var followed = false
+    private(set) var roomIDs: [String] = []
+    private(set) var currentID: String?
+    private(set) var zoneID: String?
+    private(set) var followed = false
     private var savedIDs: [String] = []
     private var savedID: String?
     private var savedZoneID: String?
@@ -198,10 +198,10 @@ struct DYFollowMetadataCache {
 
 /// 关注直播元数据只属于当前这一次登录会话。代际由 `reload` 推进；未登录只下毒，避免界面反复重拉。
 struct DYFollowSessionCache {
-    @Published private(set) var generation = 0
+    private(set) var generation = 0
     private var cache: DYFollowMetadataCache
     private var listGeneration: Int?
-    @Published private(set) var listEpoch = 0
+    private(set) var listEpoch = 0
     private var roomKey: (webRid: String, generation: Int)?
     private var loggedOut = false
 
@@ -291,10 +291,10 @@ enum DYFollowAvatarPolicy {
 }
 
 struct DYFollowSelection {
-    @Published private(set) var token = 0
-    @Published private(set) var roomID: String?
-    @Published private(set) var detailWebRids: [String] = []
-    @Published private(set) var resolvingID: String?
+    private(set) var token = 0
+    private(set) var roomID: String?
+    private(set) var detailWebRids: [String] = []
+    private(set) var resolvingID: String?
 
     mutating func begin(roomID: String, webRid: String, hasStream: Bool) -> Int {
         token += 1

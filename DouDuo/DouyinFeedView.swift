@@ -4737,7 +4737,9 @@ struct DYClassicVideoPage: View {
         .onAppear { if isCurrent { publishVisible() } }
         .onChange(of: isCurrent) { active in if active { publishVisible() } }
         .onReceive(followStates) { states in
-            followedOverride = states[item.author.secUid ?? ""] ?? states[item.author.uid ?? ""]
+            let bySec = states[item.author.secUid ?? ""]
+            let byUid = states[item.author.uid ?? ""]
+            followedOverride = bySec ?? byUid
         }
         .task(id: item.author.avatar) {
             guard let url = item.author.avatar.flatMap(URL.init(string:)) else { authorImage = nil; return }

@@ -50,8 +50,8 @@ struct DYAppLoginScreen: View {
                 ToolbarItem(placement: .cancellationAction) {
                     DYSystemImageButton(title: "关闭", systemImage: "xmark") { dismiss() }.accessibilityIdentifier("douyin.login.close")
                 }
-                if page.needsWeb {
-                    ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .confirmationAction) {
+                    if page.needsWeb {
                         Button("回到登录") { page.needsWeb = false }
                     }
                 }

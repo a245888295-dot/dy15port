@@ -522,7 +522,7 @@ struct DYLiveChatOverlay: View {
         case .chat:
             HStack(alignment: .top, spacing: 4) {
                 badges(m).padding(.top, 1)
-                (name(m) + emoji.rich(m.text).foregroundStyle(.white))
+                (name(m) + emoji.rich(m.text).foregroundColor(.white))
                     .font(.system(size: 15))
                     .lineLimit(2)
             }

@@ -46,7 +46,6 @@ struct DYForwardFeedbackPresentation: ViewModifier {
                 }
             }
             .animation(reduceMotion ? .easeOut(duration: 0.12) : .snappy(duration: 0.25), value: receipt?.id)
-             { _, next in next != nil }
             .task(id: pending?.id) {
                 guard let pending else { return }
                 do { try await Task.sleep(nanoseconds: 450 * 1_000_000) } catch { return }
@@ -82,7 +81,7 @@ struct DYForwardSuccessBanner: View {
                 Image(systemName: receipt.contact.kind == 2 ? "person.2.circle.fill" : "person.crop.circle.fill")
                     .resizable().foregroundStyle(.secondary)
             }
-            .frame(width: 36, height: 36).clipShape(.circle).accessibilityHidden(true)
+            .frame(width: 36, height: 36).clipShape(Circle()).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Label("分享成功", systemImage: "checkmark.circle.fill")
                     .font(.headline)
@@ -95,7 +94,7 @@ struct DYForwardSuccessBanner: View {
                     .font(.headline)
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minHeight: 44)
-                    .contentShape(.rect)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color(red: 1, green: 0.17, blue: 0.33))

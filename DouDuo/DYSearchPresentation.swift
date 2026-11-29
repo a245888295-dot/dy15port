@@ -188,7 +188,7 @@ struct DYHotSearchRow: View {
                 if (1...3).contains(rank) {
                     Image(systemName: "hexagon.fill")
                         .resizable().scaledToFit()
-                        .foregroundStyle(LinearGradient(colors: [accent.mix(with: .white, by: 0.4), accent],
+                        .foregroundStyle(LinearGradient(colors: [accent.dyMix(with: .white, by: 0.4), accent],
                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
                     Text(rank, format: .number).font(.footnote.bold().italic()).foregroundStyle(.white)
                 } else if rank <= 0 {
@@ -526,7 +526,7 @@ struct DYLoadOnScrollBottom: ViewModifier {
     @State private var userScrolled = false
     func body(content: Content) -> some View {
         content
-            .onScrollPhaseChange { _, phase in if phase == .interacting { userScrolled = true } }
+            .onScrollPhaseChangeCompat { _, phase in if phase == .interacting { userScrolled = true } }
             .onChange(of: lastVisible && userScrolled) { ready in
                 guard ready else { return }
                 userScrolled = false

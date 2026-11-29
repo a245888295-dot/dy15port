@@ -53,16 +53,8 @@ struct DYChatTextEditor: UIViewRepresentable {
         }
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
-        guard let width = proposal.width, width > 0 else { return nil }
-        let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        // Let the HStack center a single line beside the 44 pt actions. Giving
-        // UITextView a taller minimum leaves its glyphs pinned to the top.
-        let height = max(ceil(uiView.font?.lineHeight ?? 20), min(112, fitted.height))
-        uiView.isScrollEnabled = fitted.height > 112
-        return CGSize(width: width, height: height)
-    }
-
+    // iOS 15 没有 UIViewRepresentable.sizeThatFits(_:uiView:context:)，
+    // 高度交给 UITextView 自己的 intrinsicContentSize（配合下方 isScrollEnabled 限制）。
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: DYChatTextEditor
         var updating = false

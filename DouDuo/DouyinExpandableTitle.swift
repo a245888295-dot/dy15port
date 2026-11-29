@@ -339,7 +339,7 @@ struct DYExpandableTitle: View {
             searchHashtag(name)
             return .handled
         })
-        .onChange(of: text) { expanded = false }
+        .onChange(of: text) { _ in expanded = false }
     }
 }
 

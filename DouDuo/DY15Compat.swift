@@ -313,3 +313,25 @@ private struct DYActivitySheet: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
+
+// MARK: - 颜色工具（iOS 16 的 Color.gradient / iOS 18 的 Color.mix）
+
+extension Color {
+    /// 等价 iOS 16 的 `color.gradient`：竖向同色渐变，用来做胶囊/图标的立体感
+    var dyGradient: LinearGradient {
+        LinearGradient(colors: [self, self], startPoint: .top, endPoint: .bottom)
+    }
+
+    /// 等价 iOS 18 的 `mix(with:by:)`
+    func dyMix(with other: Color, by t: CGFloat) -> Color {
+        let c1 = UIColor(self), c2 = UIColor(other)
+        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+        c1.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+        c2.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+        return Color(red: Double(r1 + (r2 - r1) * t),
+                     green: Double(g1 + (g2 - g1) * t),
+                     blue: Double(b1 + (b2 - b1) * t),
+                     opacity: Double(a1 + (a2 - a1) * t))
+    }
+}
