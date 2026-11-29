@@ -722,7 +722,6 @@ struct DYMessagesScreen: View {
                         // iOS 27.1+ 简洁/极简：返回 / 分类 / 更多 / 我的 全在自绘右侧栏（messageRail），样式和位置跟视频页右侧栏一致。
                         // 经典模式：系统竖栏本身有 我的/消息/首页 Tab，再画一根栏会叠在同一列 →
                         // 返回、分类、更多改成系统竖栏里的项，由系统跟 Tab 一起排（同视频页经典模式），「我的」用系统 Tab 那个。
-                        {}
                         if #unavailable(iOS 27.1) {
                             if !navigation.hasDetail && (chromeModeRaw != DDChromeMode.duoClassic.rawValue || onClose != nil) {
                                 ToolbarItem(placement: .cancellationAction) { rootBackButton }
@@ -792,7 +791,7 @@ struct DYMessagesScreen: View {
                         updateConversation(row)
                     }
                 }
-                do { try await Task.sleep(for: .seconds(composer.isEditing ? 2 : 1)) } catch { return }
+                do { try await Task.sleep(nanoseconds: UInt64((composer.isEditing ? 2 : 1) * 1_000_000_000)) } catch { return }
             }
         }
         .onChange(of: navigation.chatID) { id in
@@ -1020,7 +1019,6 @@ struct DYMessagesScreen: View {
                 .onChange(of: geo.size) { size in
                     messageSize = size
                 }
-                .onHingeChange { _, context in isHalfFolded = context.hinge?.status == .partiallyOpen }
             }
             .modifier(DYEdgeSwipeBack(action: backFromMessage))
         }
@@ -3406,7 +3404,6 @@ struct DYEdgeSwipeBack: ViewModifier {
 struct DYForwardScreen: View {
     @AppStorage(DDChromeMode.key) private var mode = DDChromeMode.classic.rawValue
     private var usesClassicLayout: Bool {
-        {}
         return false
     }
     let item: DYAweme
@@ -3822,7 +3819,7 @@ struct DYForwardOfficialScreen: View {
             defer { sending = false; dispatched = false }
             let delay = ProcessInfo.processInfo.environment["DOUDUO_SHARE_DELAY"]
             dispatched = delay == "dispatched"
-            try? await Task.sleep(for: .milliseconds(delay == nil ? 350 : 5000))
+            try? await Task.sleep(nanoseconds: UInt64((delay == nil ? 350 : 5000) * 1_000_000))
             guard !preparationCancelled, !Task.isCancelled else { return nil }
             dispatched = true
             return DYForwardReceipt(state: "sent", source: "callback", contact: contact,

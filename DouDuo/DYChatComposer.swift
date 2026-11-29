@@ -1,5 +1,5 @@
 import SwiftUI
-import PhotosUI
+import UIKit
 
 struct DYChatComposer: View {
     @ObservedObject var model: DYChatComposerModel
@@ -7,7 +7,7 @@ struct DYChatComposer: View {
     var bridge: DouyinBridge? = nil
     @State private var focused = false
     @State private var emojiOpen = false
-    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var pickedPhoto: UIImage?
     @State private var photoDraft: DYCommentImageDraft?
     @State private var photoLoading = false
     @State private var photoError: String?
@@ -95,7 +95,7 @@ struct DYChatComposer: View {
                     }
                 })
                 
-                .presentationDragIndicator(.visible)
+                
                 .interactiveDismissDisabled(model.working)
         }
         .alert("图片不能发送", isPresented: Binding(get: { photoError != nil }, set: { if !$0 { photoError = nil } })) {
@@ -105,12 +105,13 @@ struct DYChatComposer: View {
     }
 
     private var photoButton: some View {
-        PhotosPicker(selection: $pickedPhoto, matching: .images, photoLibrary: .shared()) {
+        // iOS 16 的 PhotosPicker 换成 UIKit 相册选择器
+        DYPhotoPicker(onPick: { img in Task { await loadPhoto(img) } }) {
             Group {
                 if photoLoading { ProgressView() }
                 else { Image("MessageAttachment").resizable().scaledToFit().frame(width: 28, height: 28) }
             }
-            .frame(width: 40, height: 44).contentShape(.rect)
+            .frame(width: 40, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("发送图片")
@@ -119,10 +120,10 @@ struct DYChatComposer: View {
         .simultaneousGesture(TapGesture().onEnded { focused = false; emojiOpen = false })
     }
 
-    private func loadPhoto(_ item: PhotosPickerItem) async {
+    private func loadPhoto(_ image: UIImage) async {
         photoLoading = true
         defer { photoLoading = false; pickedPhoto = nil }
-        guard let raw = try? await item.loadTransferable(type: Data.self) else {
+        guard let raw = image.jpegData(compressionQuality: 0.9) else {
             photoError = "没能读取这张图片"
             return
         }

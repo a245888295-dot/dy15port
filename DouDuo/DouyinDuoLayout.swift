@@ -121,7 +121,6 @@ enum DYDuoMetrics {
         // 演示/截图用：模拟器没有物理折痕，用环境变量强制进入半折叠布局
         if ProcessInfo.processInfo.environment["DOUDUO_FOLD"] == "1" { return true }
         #endif
-        {}
         return false
     }
 
@@ -753,7 +752,6 @@ struct DYCommentPlayerLayout<Video: View>: View {
     @ViewBuilder var video: (EdgeInsets) -> Video
 
     private var usesClassicLayout: Bool {
-        {}
         return false
     }
 
@@ -841,9 +839,7 @@ struct DYCommentPlayerLayout<Video: View>: View {
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .background(Color.ddBackground.ignoresSafeArea())
-            .overlayPreferenceValue(DYActiveVideoActionsKey.self) { actions in
-                {}
-            }
+            .overlayPreferenceValue(DYActiveVideoActionsKey.self) { _ in EmptyView() }
             .modifier(DYStandaloneBarPolicy(classic: usesClassicLayout))
             .onChange(of: layout.resident && layout.sideBySide) { bookFold in
                 bookFoldComments = bookFold

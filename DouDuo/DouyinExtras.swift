@@ -1520,7 +1520,7 @@ struct DYListPlayer: View {
                 })
                 .background(DYPagingSpeedBridge(ids: playback.items.map(\.id), currentID: Binding(get: { playback.currentID }, set: { playback.currentID = $0 })))
             }
-            .scrollPosition(id: $scrollPos, anchor: .center)
+            
             .onAppear { scrollPos = playback.currentID }
             .onChange(of: playback.currentID) { new in if scrollPos != new { scrollPos = new } }
             
@@ -2732,10 +2732,10 @@ struct DYAuthorScreen: View {
             .dyVerticalPreferred()
             ToolbarItem(placement: .primaryAction) { followButton }
                 .dyVerticalPreferred()
-            if canBlock {
-                ToolbarItem(placement: .primaryAction) { blockMenu }
-                    .dyVerticalPreferred()
+            ToolbarItem(placement: .primaryAction) {
+                if canBlock { blockMenu }
             }
+            .dyVerticalPreferred()
         }
         .alert(blocked ? "解除拉黑？" : "拉黑这个人？", isPresented: $confirmBlock) {
             Button(blocked ? "解除拉黑" : "拉黑", role: blocked ? nil : .destructive) { Task { await toggleBlock() } }
@@ -2996,7 +2996,7 @@ struct DYFollowFeed: View {
                     })
                     .background(DYPagingSpeedBridge(ids: m.items.map(\.id), currentID: currentID))
                 }
-                .scrollPosition(id: $scrollPos, anchor: .center)
+                
                 .onAppear { scrollPos = currentID.wrappedValue }
                 .onChange(of: currentID.wrappedValue) { new in if scrollPos != new { scrollPos = new } }
                 

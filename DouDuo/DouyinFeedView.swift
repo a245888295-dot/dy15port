@@ -2932,7 +2932,6 @@ enum DDChromeMode: String, CaseIterable, Identifiable {
     }
     var usesRail: Bool { self == .rail || self == .minimal }
     static var availableCases: [Self] {
-        {}
         return [.classic, .rail, .minimal]
     }
     var hidesInfo: Bool { self == .minimal }
@@ -3597,7 +3596,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
         
         // The tab container owns the system status bar when the toolbar axis changes.
         .dyCommentStatusVisibility(hidden: mainTab == .home && hidesCommentStatus)
-        .onChange(of: mainTab) { selected in
+        .onChangeOfPrevious(mainTab) { old, selected in
             saveSession()
             if selected != .home { DDPlayback.shared.pauseAll(reason: .cover) }
             else if old != .home { DDPlayback.shared.releaseCover() }   // 回首页要成对释放，否则一直算「被遮住」
@@ -4488,7 +4487,6 @@ struct DYUpstreamVideoPage: View {
         } label: {
             DYRailMoreLabel(tint: fg)
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
         .accessibilityIdentifier("douyin.more")
         .modifier(DYForwardPresentation(item: item, fromOfflineLibrary: usesOfflineFile,
@@ -5020,7 +5018,6 @@ struct DYCommentPanel: View {
     @AppStorage(DDChromeMode.key) private var chromeModeRaw = DDChromeMode.classic.rawValue
     /// 评论面板四种界面统一用经典样式。
     private var usesClassicComments: Bool {
-        {}
         return false
     }
     let bridge: DouyinBridge

@@ -1,5 +1,5 @@
 import SwiftUI
-import PhotosUI
+import UIKit
 import AVFoundation
 import UniformTypeIdentifiers
 
@@ -255,18 +255,6 @@ private final class FCUploadProgress: NSObject, URLSessionTaskDelegate, @uncheck
 
 // MARK: - 附件
 
-struct FCPickedMovie: Transferable {
-    let url: URL
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(contentType: .movie) { SentTransferredFile($0.url) } importing: { r in
-            let ext = r.file.pathExtension.isEmpty ? "mov" : r.file.pathExtension
-            let dst = FileManager.default.temporaryDirectory.appendingPathComponent("fb-src-\(UUID().uuidString.prefix(8)).\(ext)")
-            try FileManager.default.copyItem(at: r.file, to: dst)
-            return Self(url: dst)
-        }
-    }
-}
-
 @MainActor 
 final class FCFeedbackDraft: ObservableObject {
     struct Shot: Identifiable { let id = UUID(); let image: UIImage; let data: Data; let type: String }
@@ -292,21 +280,6 @@ final class FCFeedbackDraft: ObservableObject {
     var slotsLeft: Int { Self.maxShots - shots.count + (video == nil ? 1 : 0) }
     var videoTooBig: Bool { (video?.bytes ?? 0) > Self.maxVideo && !busy }
 
-    func ingest(_ items: [PhotosPickerItem]) async {
-        notice = nil
-        for item in items {
-            if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-                if video != nil { notice = "只能附 1 段视频，多选的没加上"; continue }
-                await addVideo(item)
-            } else {
-                if shots.count >= Self.maxShots { notice = "最多 \(Self.maxShots) 张截图，多选的没加上"; continue }
-                if let d = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: d) {
-                    shots.append(Self.shot(img, raw: d))
-                }
-            }
-        }
-    }
-
     /// 截图：PNG/JPEG 原样（≤4MB），其他格式（HEIC 等）或太大的转 JPEG
     static func shot(_ img: UIImage, raw: Data) -> Shot {
         let isPNG = raw.starts(with: [0x89, 0x50, 0x4E, 0x47]), isJPEG = raw.starts(with: [0xFF, 0xD8])
@@ -317,17 +290,17 @@ final class FCFeedbackDraft: ObservableObject {
         return Shot(image: img, data: d, type: "image/jpeg")
     }
 
+    /// iOS 15 走 UIKit 相册选择器，直接给 UIImage
+    func addImage(_ img: UIImage) {
+        notice = nil
+        guard shots.count < Self.maxShots else { notice = "最多 \(Self.maxShots) 张截图"; return }
+        guard let d = img.jpegData(compressionQuality: 0.85) else { notice = "这张图片读不出来"; return }
+        shots.append(Self.shot(img, raw: d))
+    }
+
     func addVideo(file: URL) async {
         video = Video()
         await prepare(file)
-    }
-
-    private func addVideo(_ item: PhotosPickerItem) async {
-        video = Video()
-        guard let m = try? await item.loadTransferable(type: FCPickedMovie.self) else {
-            video = nil; notice = "视频读取失败，换一段试试"; return
-        }
-        await prepare(m.url)
     }
 
     private func prepare(_ url: URL) async {
@@ -391,7 +364,6 @@ private let fcZH = Locale(identifier: "zh_CN")
 
 struct FCAttachmentSection: View {
     @ObservedObject var draft: FCFeedbackDraft
-    @State private var picks: [PhotosPickerItem] = []
     private let tile: CGFloat = 76
 
     var body: some View {
@@ -406,14 +378,13 @@ struct FCAttachmentSection: View {
                 }
                 if let v = draft.video { videoTile(v) }
                 if draft.slotsLeft > 0 {
-                    PhotosPicker(selection: $picks, maxSelectionCount: draft.slotsLeft,
-                                 matching: draft.video == nil ? .any(of: [.images, .videos]) : .images,
-                                 photoLibrary: .shared()) {
+                    // iOS 16 的 PhotosPicker 换成 UIKit 相册选择器（反馈页只加图片，视频附件暂不支持）
+                    DYPhotoPicker(onPick: { img in draft.addImage(img) }) {
                         VStack(spacing: 4) {
                             Image(systemName: "plus").font(.title3.weight(.semibold))
                             Text("添加").font(.caption2)
                         }
-                        .foregroundStyle(FCFeedbackApp.textSecondary)
+                        .foregroundColor(FCFeedbackApp.textSecondary)
                         .frame(width: tile, height: tile)
                         .background(FCFeedbackApp.surfaceHigh, in: RoundedRectangle(cornerRadius: FCFeedbackApp.radius, style: .continuous))
                     }
@@ -425,14 +396,9 @@ struct FCAttachmentSection: View {
             if let v = draft.video, !v.loading { videoStatus(v) }
             if let n = draft.notice { Text(n).font(.footnote).foregroundStyle(.orange) }
         } header: { Text("截图 / 视频") } footer: {
-            Text("最多 \(FCFeedbackDraft.maxShots) 张截图和 1 段视频（录屏、手机拍的都行）。超过 10MB 的视频会自动压缩。")
+            Text("最多 \(FCFeedbackDraft.maxShots) 张截图。")
         }
         .listRowBackground(FCFeedbackApp.surface)
-        .onChange(of: picks) { items in
-            guard !items.isEmpty else { return }
-            picks = []
-            Task { await draft.ingest(items) }
-        }
     }
 
     private func videoTile(_ v: FCFeedbackDraft.Video) -> some View {

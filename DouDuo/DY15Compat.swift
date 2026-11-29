@@ -267,3 +267,49 @@ struct DYSystemImageButton: View {
         }
     }
 }
+
+// MARK: - 左标题右数值（iOS 16 的 LabeledContent）
+
+struct DYLabeledValue: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer(minLength: 12)
+            Text(value)
+                .foregroundColor(.secondary)
+        }
+    }
+}
+
+// MARK: - 系统分享面板（iOS 16 的 ShareLink）
+
+struct DYShareButton<Label: View>: View {
+    let items: [Any]
+    let label: Label
+    @State private var showing = false
+
+    init(items: [Any], @ViewBuilder label: () -> Label) {
+        self.items = items
+        self.label = label()
+    }
+
+    var body: some View {
+        Button { showing = true } label: { label }
+            .sheet(isPresented: $showing) {
+                DYActivitySheet(items: items)
+            }
+    }
+}
+
+private struct DYActivitySheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}

@@ -517,7 +517,7 @@ struct DYLiveChatOverlay: View {
                 }
             }
         case .member, .like, .social, .ended:
-            (name(m) + Text(m.text).foregroundStyle(.white.opacity(0.75)))
+            (name(m) + Text(m.text).foregroundColor(.white.opacity(0.75)))
                 .font(.system(size: 14)).lineLimit(1)
         case .chat:
             HStack(alignment: .top, spacing: 4) {

@@ -32,7 +32,7 @@ struct DYStorageScreen: View {
                             DisclosureGroup {
                                 ForEach(DYStorageFiles.OtherArea.allCases, id: \.self) { area in
                                     if let bytes = usage.otherAreas[area], bytes > 0 {
-                                        LabeledContent(area.rawValue, value: size(bytes))
+                                        DYLabeledValue(title: area.rawValue, value: size(bytes))
                                     }
                                 }
                             } label: {
@@ -114,25 +114,30 @@ struct DYStorageScreen: View {
 
     private func storageRow(_ title: String, bytes: Int64, total: Int64, color: Color) -> some View {
         let ratio = Double(bytes) / Double(max(total, 1))
-        let labelLayout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 6))
-        return LabeledContent {
-            Text(size(bytes))
-                .monospacedDigit()
-        } label: {
-            HStack(spacing: 10) {
-                Circle()
-                    .fill(color)
-                    .frame(width: 9, height: 9)
-                    .accessibilityHidden(true)
-                labelLayout {
+        // iOS 16 的 AnyLayout / LabeledContent 在 iOS 15 没有，直接按条件展开。
+        return HStack(spacing: 10) {
+            Circle()
+                .fill(color)
+                .frame(width: 9, height: 9)
+                .accessibilityHidden(true)
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                     Text(percent(ratio))
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundColor(.secondary)
+                }
+            } else {
+                HStack(spacing: 6) {
+                    Text(title)
+                    Text(percent(ratio))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundColor(.secondary)
                 }
             }
+            Spacer(minLength: 8)
+            Text(size(bytes))
+                .monospacedDigit()
         }
     }
 

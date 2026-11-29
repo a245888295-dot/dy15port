@@ -520,7 +520,7 @@ final class DYLiveModel: ObservableObject {
                 guard let audio = c?.mediaPlayer.audio else { break }
                 if audio.volume != 0 { audio.volume = 0 }
                 if audio.isMuted { audio.isMuted = false }
-                try? await Task.sleep(for: .milliseconds(CACurrentMediaTime() - t0 < 3 ? 30 : 200))
+                try? await Task.sleep(nanoseconds: UInt64(CACurrentMediaTime() - t0 < 3 ? 30 : 200) * 1_000_000)
             }
         }
         warmCap?.cancel()
@@ -565,7 +565,7 @@ final class DYLiveModel: ObservableObject {
         releaseWarm(reason: image == nil ? "preview-miss" : "preview-done")
         guard image != nil else { return }
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(DYLivePreloadPolicy.previewFreshSeconds + 1))
+            try? await Task.sleep(nanoseconds: UInt64((DYLivePreloadPolicy.previewFreshSeconds + 1) * 1_000_000_000))
             self?.updateWarmNext()
         }
     }
@@ -710,7 +710,7 @@ final class DYLiveModel: ObservableObject {
         holdingH264 = room.id
         let id = room.id
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(DYLiveH264Upgrade<DYLiveRoom>.waitLimit))
+            try? await Task.sleep(nanoseconds: UInt64((DYLiveH264Upgrade<DYLiveRoom>.waitLimit) * 1_000_000_000))
             guard let self, self.holdingH264 == id, self.h264.giveUp(id) else { return }
             self.holdingH264 = nil
             Self.log("DDLIVE_H264 room=\(id) wait-timeout")
@@ -989,7 +989,7 @@ final class DYLiveModel: ObservableObject {
     private func armSourceTimeout(generation: UUID, flv: Bool) {
         retryTask?.cancel()
         retryTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(flv ? 6 : 10)) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64((flv ? 6 : 10) * 1_000_000_000)) } catch { return }
             guard let self else { return }
             guard DYLivePlaybackGate.acceptEvent(currentGeneration: self.streamGeneration, eventGeneration: generation, ownerRoomID: self.loadedRoom, eventRoomID: self.loadedRoom),
                   !self.ready, self.liveCanProgress else { return }
@@ -1412,15 +1412,6 @@ private let ddLiveCategories: [DYLiveCategory] = [
     .init(id: "exercise", name: "运动", kind: .partition(.init(id: "108", type: "4", name: "运动"))),
 ]
 
-@available(iOS 27.1, *)
-private func dyLiveHingeStatus(_ hinge: DeviceHinge?) -> DYLiveHingeStatus {
-    guard let hinge else { return .unsupported }
-    if hinge.status == .closed { return .closed }
-    if hinge.status == .partiallyOpen { return .partiallyOpen }
-    if hinge.status == .fullyOpen { return .fullyOpen }
-    return .unsupported
-}
-
 private extension View {
     @ViewBuilder
     func onLiveHingeChange(_ apply: @escaping (DYLiveHingeStatus) -> Void) -> some View {
@@ -1824,7 +1815,7 @@ struct DYLiveFeed: View {
                 }
             }
             
-            .presentationDragIndicator(.visible)
+            
         }
         .sheet(item: $liveAuthor, onDismiss: { DDPlayback.shared.releaseCover() }) { author in
             NavigationView {
@@ -1844,7 +1835,7 @@ struct DYLiveFeed: View {
                 showFollowLive = false
                 onWeb(DouyinWeb.home)
             }
-            .presentationDragIndicator(.visible)
+            
         }
     }
 
@@ -1962,7 +1953,6 @@ struct DYLiveFeed: View {
         let trailing = DYLivePreviewChrome.horizontalInset(inset(geo.safeAreaInsets.trailing, screenInsets.trailing))
         let divisions = previewDivisions(in: geo)
         var regions = divisions
-        {}
         let fitted = DYLivePreviewChrome.containedInsets(
             pane: pane, top: top, leading: leading, trailing: trailing, regions: regions)
         let strip = DYLivePreviewChrome.avatarStripInsets(
@@ -2279,14 +2269,14 @@ struct DYLiveFeed: View {
                                    isolationID: "\(bridge.followSession):\(room.id)",
                                    bridge: bridge, onAuthor: { liveAuthor = $0 },
                                    showsPreviewFill: classicPreviewChrome)
-                        .containerRelativeFrame([.horizontal, .vertical])
+                        
                         .contentShape(Rectangle())
                         .accessibilityHidden(model.currentID != room.id)
                         .id(room.id)
                 }
-            }.scrollTargetLayout()
+            }
         }
-        .scrollPosition(id: $scrollID)
+        
         
         
         .ignoresSafeArea(.container, edges: .bottom)
@@ -2590,8 +2580,7 @@ private struct DYLiveRoomPage: View {
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("送礼物（打开官网直播间）")
                                     .accessibilityIdentifier("live.room.gift")
-                                    ShareLink(item: room.webURL, subject: Text(room.owner),
-                                              message: Text(room.title.isEmpty ? "\(room.owner) 正在直播" : "\(room.owner) 正在直播：\(room.title)")) {
+                                    DYShareButton(items: [room.webURL, room.title.isEmpty ? "\(room.owner) 正在直播" : "\(room.owner) 正在直播：\(room.title)"]) {
                                         Image(systemName: "arrowshape.turn.up.right.fill").font(.system(size: 18, weight: .semibold))
                                             .frame(width: 44, height: 44).ddMediaGlassCircle()
                                     }
@@ -3401,7 +3390,7 @@ private struct DYFollowLiveSheet: View {
         .background(Color.ddBackground.ignoresSafeArea())
         
         
-        .presentationDragIndicator(.visible)
+        
 
         .task { model.reload(bridge) }
         .onChange(of: bridge.followSession) { _ in

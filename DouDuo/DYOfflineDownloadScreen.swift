@@ -21,7 +21,7 @@ struct DYOfflineDownloadScreen: View {
             Section {
                 libraryRow
                 if downloads.savedCount > 0 {
-                    LabeledContent("视频时长", value: playableDuration)
+                    DYLabeledValue(title: "视频时长", value: playableDuration)
                         .accessibilityIdentifier("offline.duration")
                 }
             }

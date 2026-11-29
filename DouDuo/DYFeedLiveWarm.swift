@@ -191,7 +191,7 @@ final class DYFeedLiveWarm {
                 if audio.volume != 0 { audio.volume = 0 }
                 if audio.isMuted { audio.isMuted = false }
                 let fast = CACurrentMediaTime() - t0 < 3
-                try? await Task.sleep(for: .milliseconds(fast ? 30 : 200))
+                try? await Task.sleep(nanoseconds: UInt64((fast ? 30 : 200) * 1_000_000))
             }
         }
         cap?.cancel()

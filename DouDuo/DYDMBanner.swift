@@ -414,11 +414,11 @@ private struct DYDMBannerRefreshMotion: ViewModifier {
         guard DYDMBannerPolicy.shakeActive(pulse: pulse, reduceMotion: reduceMotion) else { return }
         let current = generation
         Task { @MainActor in
-            let steps: [(CGFloat, CGFloat, Duration)] = [
-                (-DYDMBannerPolicy.shakeDistance, DYDMBannerPolicy.shakeScale, .milliseconds(70)),
-                (DYDMBannerPolicy.shakeDistance, 1.012, .milliseconds(80)),
-                (-2.5, 1.004, .milliseconds(80)),
-                (0, 1, .milliseconds(90))
+            let steps: [(CGFloat, CGFloat, UInt64)] = [
+                (-DYDMBannerPolicy.shakeDistance, DYDMBannerPolicy.shakeScale, 70_000_000),
+                (DYDMBannerPolicy.shakeDistance, 1.012, 80_000_000),
+                (-2.5, 1.004, 80_000_000),
+                (0, 1, 90_000_000)
             ]
             for step in steps {
                 guard current == generation else { return }
@@ -426,7 +426,7 @@ private struct DYDMBannerRefreshMotion: ViewModifier {
                     offset = step.0
                     scale = step.1
                 }
-                try? await Task.sleep(for: step.2)
+                try? await Task.sleep(nanoseconds: step.2)
             }
             guard current == generation else { return }
             offset = 0

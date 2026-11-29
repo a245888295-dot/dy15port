@@ -115,7 +115,7 @@ final class DYOfflineDownloads: ObservableObject {
         retentionTimer = nil
         guard let date else { return }
         retentionTimer = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow))) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64((max(0, date.timeIntervalSinceNow) * 1_000_000_000))) } catch { return }
             guard let self else { return }
             self.retentionTimer = nil
             await self.refreshRetention()

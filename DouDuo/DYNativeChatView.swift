@@ -140,7 +140,7 @@ final class DYNativeChatModel: ObservableObject {
             var round = 0
             while !Task.isCancelled {
                 // 刚打开 / 刚发送时 2 秒一次，之后 5 秒一次
-                try? await Task.sleep(for: .seconds(round < 6 ? 2 : 5))
+                try? await Task.sleep(nanoseconds: UInt64((round < 6 ? 2 : 5) * 1_000_000_000))
                 guard let self, !Task.isCancelled else { return }
                 await self.refreshLatest()
                 round += 1
