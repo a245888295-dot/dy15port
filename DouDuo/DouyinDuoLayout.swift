@@ -553,11 +553,7 @@ extension View {
 
     @ViewBuilder
     func dyCommentStatusVisibility(hidden: Bool) -> some View {
-        if #available(iOS 27.0, *) {
-            toolbarVisibility(hidden ? .hidden : .automatic, for: .statusBar)
-        } else {
-            self
-        }
+        self
     }
 }
 
@@ -568,7 +564,7 @@ struct DYCommentBarPolicy: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
             content
-                .toolbarVerticalBehavior(usesHorizontalStatus || hidesStatus ? .disabled : .automatic)
+                .toolbarVerticalBehaviorCompat(usesHorizontalStatus || hidesStatus ? .disabled : .automatic)
                 .dyCommentStatusVisibility(hidden: hidesStatus)
         } else {
             content
@@ -643,7 +639,7 @@ private struct DYEdgePanelSurface<Panel: View>: View {
     @ViewBuilder var panel: () -> Panel
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(
+        let shape = DYUnevenRoundedRectangle(
             topLeadingRadius: DDTheme.sheetCornerRadius,
             bottomLeadingRadius: 0,
             bottomTrailingRadius: 0,
@@ -866,7 +862,7 @@ struct DYCommentPlayerLayout<Video: View>: View {
                 }
             }
             .modifier(DYStandaloneBarPolicy(classic: usesClassicLayout))
-            .onChange(of: layout.resident && layout.sideBySide, initial: true) { bookFold in
+            .onChange(of: layout.resident && layout.sideBySide) { bookFold in
                 bookFoldComments = bookFold
             }
             .animation(!searchPresented && layout.sideBySide ? .snappy : nil, value: showComments)
@@ -892,7 +888,7 @@ struct DYCommentPlayerLayout<Video: View>: View {
 
 extension View {
     @ViewBuilder func dyDisableVerticalToolbar() -> some View {
-        if #available(iOS 27.1, *) { self.toolbarVerticalBehavior(.disabled) }
+        if #available(iOS 27.1, *) { self.toolbarVerticalBehaviorCompat(.disabled) }
         else { self }
     }
     @ViewBuilder func dyPanelGlass<S: Shape>(in shape: S) -> some View {
@@ -968,11 +964,6 @@ struct DYHingeStateRoot: ViewModifier {
                     let height = geo.size.height + insets.top + insets.bottom
                     return width < DYDuoMetrics.legacyWideMin || width < height
                 } action: { compactWindow = $0 }
-                .onHingeChange { _, context in
-                    closed = context.hinge?.status == .closed
-                    fullyOpen = context.hinge?.status == .fullyOpen
-                    DYLiveModel.log("DDHINGE root status=\(String(describing: context.hinge?.status))")
-                }
         } else {
             content
         }

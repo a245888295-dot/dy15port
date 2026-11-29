@@ -27,8 +27,8 @@ final class DDPlayback {
     private var coverLevels: [UUID: Int] = [:]
     private var lock = NSLock()
     /// App 当前是否在前台：注册晚于切后台时（视频刚起播），要立刻停，不能接着响
-    private(set) var appIsActive = true
-    private(set) var pauseReason: DDPlaybackPauseReason = .background
+    @Published private(set) var appIsActive = true
+    @Published private(set) var pauseReason: DDPlaybackPauseReason = .background
     /// 转发等覆盖层还盖着。后台锁不能把它清掉，前台回调也不能在它消失前把直播拉起来。
     private var coverCount = 0
     // Settings may destroy their presenter when switching UI mode.
@@ -741,7 +741,7 @@ struct PlayerPage: View {
         .task(id: offlinePosition) {
             offlineBadgeVisible = offlinePosition != nil
             guard offlineBadgeVisible else { return }
-            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64(4) * 1_000_000_000) } catch { return }
             offlineBadgeVisible = false
         }
          { old, new in !old && new }
@@ -880,7 +880,7 @@ struct PlayerPage: View {
         .onChange(of: userPaused) { paused in
             DYPlaybackVisibility.shared.report(playbackID, active: isActive, userPaused: paused)
         }
-        .onChange(of: isActive, initial: true) { active in
+        .onChange(of: isActive) { active in
             DYPlaybackVisibility.shared.report(playbackID, active: active, userPaused: userPaused)
         }
         .onChange(of: seeking) { _ in pushRailProgress() }
@@ -2132,7 +2132,7 @@ struct PlayerPage: View {
         guard offlineContext != nil, playbackIsActive, isPlaying, v.current < 0.1 else { return }
         vlcDeadline?.cancel()
         vlcDeadline = Task { [weak v] in
-            do { try await Task.sleep(for: .seconds(6)) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64(6) * 1_000_000_000) } catch { return }
             if let v, v.current < 0.1 { failVLC(v) }
         }
     }

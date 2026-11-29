@@ -128,14 +128,14 @@ struct DYCommentStage<Feed: View, Author: View>: View {
                     .accessibilityIdentifier("douyin.touchpad.rail")
             }
         }
-        .onChange(of: layout.resident, initial: true) { resident in
+        .onChange(of: layout.resident) { resident in
             onLayout(resident, layout.resident && layout.sideBySide)
         }
-        .onChange(of: layout.resident && layout.sideBySide, initial: true) { bookFold in
+        .onChange(of: layout.resident && layout.sideBySide) { bookFold in
             onLayout(layout.resident, bookFold)
         }
         // 折成半折叠直接是触控板，点了才出评论；评论 4 秒没碰再回触控板。换视频不复位
-        .onChange(of: padLayout, initial: true) { on in
+        .onChange(of: padLayout) { on in
             DYLiveModel.log("DDTOUCHPAD layout=\(on ? "半折叠上下分" : "其他")")
             padTimer?.cancel()
             padShown = on

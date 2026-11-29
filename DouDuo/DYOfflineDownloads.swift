@@ -266,7 +266,7 @@ final class DYOfflineDownloads: ObservableObject {
         dismissBanner()
         banner = result
         hideBanner = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64(5) * 1_000_000_000) } catch { return }
             self?.banner = nil
         }
     }

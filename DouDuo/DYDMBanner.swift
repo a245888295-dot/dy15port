@@ -179,8 +179,8 @@ struct DYDMDirectIntent: Equatable {
 
 struct DYDMRouteState: Equatable {
     var route: String?
-    private(set) var intentToken = 0
-    private(set) var active: DYDMDirectIntent?
+    @Published private(set) var intentToken = 0
+    @Published private(set) var active: DYDMDirectIntent?
 
     mutating func apply(keep: Bool, routeID: String?) {
         if keep { return }
@@ -325,7 +325,7 @@ final class DYDMBannerCenter: ObservableObject {
     private func scheduleDismiss(_ token: Int) {
         dismissTask?.cancel()
         dismissTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(nanoseconds: UInt64(4) * 1_000_000_000)
             guard !Task.isCancelled else { return }
             guard presentation.dismiss(scheduledToken: token) else { return }
             visible = false

@@ -41,19 +41,8 @@ struct DYFeedPager<Page: View>: View {
                 .frame(width: geo.size.width, height: h * CGFloat(max(items.count, 1)), alignment: .top)
                 .background(DYPagingSpeedBridge(ids: items.map(\.id), currentID: $currentID, jumpToken: jumpToken))
             }
-            .onScrollPhaseChange { _, phase in
-                hideTask?.cancel()
-                if phase != .idle {
-                    if !scrollMoving { scrollMoving = true }
-                } else {
-                    hideTask = Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 300_000_000)
-                        guard !Task.isCancelled else { return }
-                        scrollMoving = false
-                    }
                 }
             }
-            .scrollTargetBehavior(.paging)
             
             
             .ignoresSafeArea()
@@ -65,12 +54,14 @@ struct DYFeedPager<Page: View>: View {
                 guard abs(value.translation.height) > abs(value.translation.width) else { return }
                 scrollEndTask?.cancel()
                 if !userScrolling { userScrolling = true }
+                if !scrollMoving { scrollMoving = true }
             }
             .onEnded { _ in
                 scrollEndTask = Task {
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     guard !Task.isCancelled else { return }
                     userScrolling = false
+                    scrollMoving = false
                 }
             })
         .onAppear {
@@ -85,7 +76,7 @@ struct DYFeedPager<Page: View>: View {
             scheduleShift()
             jumpToken &+= 1
         }
-        .onChange(of: items.map(\.id)) { _, _ in
+        .onChange(of: items.map(\.id)) { _ in
             if let id = currentID, !mounted.contains(id) { mounted.append(id) }
             scheduleShift()
             jumpToken &+= 1

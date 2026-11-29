@@ -12,7 +12,7 @@ final class DYNativeChatModel: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var revision = 0
     @Published private(set) var users: [String: DYIMUser] = [:]
-    private(set) var conversationID = ""
+    @Published private(set) var conversationID = ""
     private var conversation: DYIMConversation?
     private var oldestIndex: UInt64 = 0
     private var poller: Task<Void, Never>?
@@ -240,7 +240,7 @@ struct DYNativeChatView: View {
             .onChange(of: bottomInset) { _ in proxy.scrollTo("bottom", anchor: .bottom) }
         }
         .accessibilityIdentifier("douyin.messages.chat.native")
-        .onChange(of: bottomInset, initial: true) { v in
+        .onChange(of: bottomInset) { v in
             #if DEBUG
             DYLiveModel.log("DDNATIVECHAT inset bottom=\(Int(v)) top=\(Int(topInset))")
             #endif

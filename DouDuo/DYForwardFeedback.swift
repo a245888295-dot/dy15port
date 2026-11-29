@@ -55,7 +55,7 @@ struct DYForwardFeedbackPresentation: ViewModifier {
             }
             .task(id: receipt?.id) {
                 guard receipt != nil, !voiceOverEnabled else { return }
-                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                do { try await Task.sleep(nanoseconds: UInt64(10) * 1_000_000_000) } catch { return }
                 receipt = nil
             }
             .onChange(of: isCurrent) { active in

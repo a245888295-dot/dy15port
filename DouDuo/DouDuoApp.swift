@@ -220,7 +220,7 @@ struct DouDuoApp: App {
             // 我的反馈：回到前台拉一次处理进度（有进行中的反馈才请求）
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(nanoseconds: UInt64(8) * 1_000_000_000)
                 await FCFeedbackStore.shared.refresh()
             }
         }

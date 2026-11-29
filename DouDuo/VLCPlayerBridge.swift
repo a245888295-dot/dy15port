@@ -87,7 +87,7 @@ final class VLCPlayerUIView: UIView {
 @MainActor
 final class VLCPlayerController: NSObject, VLCMediaPlayerDelegate, ObservableObject {
     /// 隐式解包：deinit 里要先把它置空，好让最后一次释放发生在后台线程（见 deinit）。
-    private(set) var mediaPlayer: VLCMediaPlayer!
+    @Published private(set) var mediaPlayer: VLCMediaPlayer!
     @Published var current: Double = 0
     @Published var duration: Double = 0
     @Published var isPlaying = false

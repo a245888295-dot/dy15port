@@ -9,11 +9,11 @@ final class DYPeopleCache: ObservableObject {
 
     @Published private(set) var contacts: [DYForwardContact] = []
     @Published private(set) var friends: [DYFriend] = []
-    private(set) var scope: String = ""
-    private(set) var hasContactsSnapshot = false
-    private(set) var hasFriendsSnapshot = false
-    private(set) var contactsUpdatedAt: Date?
-    private(set) var friendsUpdatedAt: Date?
+    @Published private(set) var scope: String = ""
+    @Published private(set) var hasContactsSnapshot = false
+    @Published private(set) var hasFriendsSnapshot = false
+    @Published private(set) var contactsUpdatedAt: Date?
+    @Published private(set) var friendsUpdatedAt: Date?
 
     private let directory: URL
 

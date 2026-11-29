@@ -34,7 +34,7 @@ final class DDFirstFrameWatch {
     private weak var attachedItem: AVPlayerItem?
     private var link: CADisplayLink?
     private var ctx: Context?
-    private(set) var startedAt: Date?
+    @Published private(set) var startedAt: Date?
     private var playingSince: Date?
     private var startPosition: Double = 0
     private var reportedLayerOnly = false

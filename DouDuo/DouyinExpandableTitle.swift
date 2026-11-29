@@ -140,8 +140,8 @@ struct DYClassicExpandableTitle: View {
                 searchHashtag(name)
                 return .handled
             })
-            .onChange(of: previewLayout, initial: true) { layout in
-                if old.text != layout.text { expanded = false }
+            .onChange(of: previewLayout) { layout in
+                expanded = false
                 truncatedText = DYCaptionText.truncated(layout.text, hashtags: layout.hashtags,
                                                         width: layout.width, pointSize: layout.pointSize, maxLines: 2)
             }

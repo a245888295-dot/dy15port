@@ -63,7 +63,7 @@ enum DYPassportVerify {
     static func runDemoIfRequested() {
         guard let dec = ProcessInfo.processInfo.environment["DOUDUO_VERIFY_DEMO"], !dec.isEmpty else { return }
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(nanoseconds: UInt64(4) * 1_000_000_000)
             let r = await run(decision: dec)
             let text: String
             switch r { case .passed: text = "passed"; case .cancelled: text = "cancelled"; case .failed(let w): text = "failed:" + w }
@@ -170,7 +170,7 @@ enum DYPassportVerify {
                 await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
                     loaded = c
                     Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(20))
+                        try? await Task.sleep(nanoseconds: UInt64(20) * 1_000_000_000)
                         self.loaded?.resume(); self.loaded = nil
                     }
                 }
@@ -188,7 +188,7 @@ enum DYPassportVerify {
                         j = o
                         if (o["stage"] as? String) == "no-webpack" || (o["stage"] as? String) == "no-require", attempt < 3 {
                             DYPassportVerify.log("DDVERIFY phase=retry attempt=\(attempt) stage=\(o["stage"] as? String ?? "-")")
-                            try? await Task.sleep(for: .seconds(2)); continue
+                            try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000); continue
                         }
                         break
                     }
@@ -197,7 +197,7 @@ enum DYPassportVerify {
                     let e = error as NSError
                     DYPassportVerify.log("DDVERIFY phase=js-error attempt=\(attempt) code=\(e.code) msg=\(String((e.userInfo["WKJavaScriptExceptionMessage"] as? String ?? e.localizedDescription).prefix(90)))")
                 }
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000)
             }
             guard let j else { finish(.failed("身份验证页没有返回结果")); return }
             DYPassportVerify.log("DDVERIFY phase=result stage=\(j["stage"] as? String ?? "-") status=\((j["status"] as? Bool) == true ? 1 : 0)")
@@ -308,14 +308,14 @@ enum DYCaptchaPage {
             web.load(URLRequest(url: url))
             if let probe {
                 probeTask = Task { @MainActor [weak self] in
-                    try? await Task.sleep(for: .seconds(3))
+                    try? await Task.sleep(nanoseconds: UInt64(3) * 1_000_000_000)
                     for i in 1...40 {
                         guard let self, self.cont != nil, !Task.isCancelled else { return }
                         if await probe() {
                             DYPassportVerify.log("DDCAPTCHA phase=auto-pass try=\(i)")
                             self.finish(true); return
                         }
-                        try? await Task.sleep(for: .seconds(3))
+                        try? await Task.sleep(nanoseconds: UInt64(3) * 1_000_000_000)
                     }
                 }
             }

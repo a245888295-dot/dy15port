@@ -238,7 +238,7 @@ final class DYStreamStore: @unchecked Sendable {
     /// 当前条播放位置最后一次推进的时间：一直不动 = 还没起播 / 卡住等数据
     private var advancedAt = Date.distantPast
     /// 本次运行网络总下载量（日志对比用）
-    private(set) var sessionBytes: Int64 = 0
+    @Published private(set) var sessionBytes: Int64 = 0
 
     /// 登记一条并返回缓存 key。省流量模式（用流量时）优先用低一档的地址（抖音给的 H.265 档通常一半码率）
     @discardableResult
@@ -578,7 +578,7 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
                 }
                 do { try await self.download(e, fetch, sink: nil) } catch {
                     e.lock.lock(); e.inflight.removeAll { $0 == fetch }; e.lock.unlock()
-                    if !DYChunkStream.isRevive(error) { try? await Task.sleep(for: .seconds(1)) }
+                    if !DYChunkStream.isRevive(error) { try? await Task.sleep(nanoseconds: UInt64(1) * 1_000_000_000) }
                     continue
                 }
                 e.lock.lock(); e.inflight.removeAll { $0 == fetch }; e.lock.unlock()

@@ -610,7 +610,7 @@ final class DYCollectPrompt: ObservableObject {
         DYLiveModel.log("DDCOLLECT prompt id=…\(id.suffix(4)) owner=\(owner)")
         hideTask?.cancel()
         hideTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(nanoseconds: UInt64(4) * 1_000_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.snappy) { self?.awemeID = nil }
         }
@@ -661,7 +661,7 @@ struct DYCollectPromptHost: ViewModifier {
                 if let bridge = DouyinBridge.primary {
                     DYCollectsFolderPicker(bridge: bridge, ids: r.ids) { msg in
                         done = msg
-                        Task { try? await Task.sleep(for: .seconds(2)); done = nil }
+                        Task { try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000); done = nil }
                     }
                     .presentationDetents([.medium, .large])
                 }

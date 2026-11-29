@@ -12,7 +12,7 @@ import WebKit
 final class DYCookieJar {
     static let shared = DYCookieJar()
     private static let key = "douduo_native_cookie_jar_v1"
-    private(set) var cookies: [String: String]
+    @Published private(set) var cookies: [String: String]
 
     private init() {
         cookies = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: String] ?? [:]

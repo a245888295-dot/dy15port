@@ -65,7 +65,7 @@ final class DDAudioEngineHub {
         componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter,
         componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
 
-    private(set) var activeOwner: UUID?
+    @Published private(set) var activeOwner: UUID?
     private var connectedFormat: AVAudioFormat?
     private var isMuted = false
     private var interruption = DDAudioInterruptionGate()
@@ -164,7 +164,7 @@ final class DDAudioEngineHub {
     }
 
     /// 当前补的增益（dB），日志用
-    private(set) var loudnessGainDB: Float = 0
+    @Published private(set) var loudnessGainDB: Float = 0
 
     /// 按倍速补响度。同步环每 0.18s 会 ±3% 微调速率，变化不到 0.1 dB，按 0.05x 取整避免反复写参数
     private func applyLoudness(rate: Float) {
@@ -262,10 +262,10 @@ final class DDAudioStream {
     }
 
     let asset: AVURLAsset
-    private(set) var state: PrepState = .idle
-    private(set) var pcmFormat: AVAudioFormat?
-    private(set) var anchorMediaTime: Double = 0.0
-    private(set) var reachedEOF = false
+    @Published private(set) var state: PrepState = .idle
+    @Published private(set) var pcmFormat: AVAudioFormat?
+    @Published private(set) var anchorMediaTime: Double = 0.0
+    @Published private(set) var reachedEOF = false
 
     private var audioTrack: AVAssetTrack?
     private var generator: AVSampleBufferGenerator?
@@ -273,9 +273,9 @@ final class DDAudioStream {
     private var converter: AVAudioConverter?
     private var packetQueue: [CMSampleBuffer] = []
     private var predecoded: [AVAudioPCMBuffer] = []
-    private(set) var hasPoppedAny = false
+    @Published private(set) var hasPoppedAny = false
     private var prepTask: Task<PrepState, Never>?
-    private(set) var epoch: UInt64 = 0
+    @Published private(set) var epoch: UInt64 = 0
 
     init(asset: AVURLAsset) {
         self.asset = asset
@@ -549,7 +549,7 @@ final class DDSeamlessController {
     }
 
     let ownerID = UUID()
-    private(set) var mode: Mode = .preparing
+    @Published private(set) var mode: Mode = .preparing
     var isEngaged: Bool { mode == .engaged }
 
     private var stream: DDAudioStream?
@@ -563,7 +563,7 @@ final class DDSeamlessController {
     private var pendingBuffers = 0
     private let maxBufferedChunks = 8
 
-    private(set) var targetRate: Float = 1.0
+    @Published private(set) var targetRate: Float = 1.0
     private var wantPlaying = false
     private var isMuted = false
     var onBackgroundEnded: (() -> Void)?

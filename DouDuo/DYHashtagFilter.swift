@@ -2,7 +2,7 @@ import Foundation
 
 struct DYHashtagFilter {
     static let storageKey = "douyin_blocked_hashtags_v1"
-    private(set) var tags: [String]
+    @Published private(set) var tags: [String]
     private var keys: Set<String>
 
     init(rawValue: String = "") {

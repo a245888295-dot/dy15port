@@ -675,7 +675,7 @@ struct DYMessagesScreen: View {
         NavigationView {
             GeometryReader { safeGeometry in
                 messageContent
-                    .onChange(of: safeGeometry.safeAreaInsets.top, initial: true) { value in messageTopInset = value }
+                    .onChange(of: safeGeometry.safeAreaInsets.top) { value in messageTopInset = value }
                     .onAppear { if startsOnMine, mineContent != nil { showingMine = true } }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("douyin.messages.root")
@@ -819,9 +819,9 @@ struct DYMessagesScreen: View {
                 guard DYNativeChat.enabled, let nativeChat else { return }
                 nativeChat.bumpPolling()
                 Task {
-                    try? await Task.sleep(for: .seconds(1))
+                    try? await Task.sleep(nanoseconds: UInt64(1) * 1_000_000_000)
                     await nativeChat.refreshLatest()
-                    try? await Task.sleep(for: .seconds(2))
+                    try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000)
                     await nativeChat.refreshLatest()
                 }
             }
@@ -928,7 +928,7 @@ struct DYMessagesScreen: View {
                         await loadMoreConversations(minNewFriends: 8)
                     }
                 }
-                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                do { try await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000) } catch { return }
             }
         }
         .onChange(of: navigation.detail) { current in
@@ -1067,9 +1067,9 @@ struct DYMessagesScreen: View {
                     }
                 }
                 .clipped()
-                .onChange(of: split, initial: true) { value in sidebarVisible = value }
-                .onChange(of: listWidth, initial: true) { value in sidebarWidth = value }
-                .onChange(of: geo.size, initial: true) { size in
+                .onChange(of: split) { value in sidebarVisible = value }
+                .onChange(of: listWidth) { value in sidebarWidth = value }
+                .onChange(of: geo.size) { size in
                     messageSize = size
                 }
                 .onHingeChange { _, context in isHalfFolded = context.hinge?.status == .partiallyOpen }
@@ -1231,7 +1231,7 @@ struct DYMessagesScreen: View {
                     .accessibilityHidden(!navigation.hasDetail)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-            .onChange(of: geo.size, initial: true) { value in
+            .onChange(of: geo.size) { value in
                 messageSize = value
                 // 记住真实尺寸：下次关闭信息页时网页按这个尺寸留在后台，回来不用整页重排
                 DYChatWebSession.shared.noteMessagesSize(value)
@@ -1499,7 +1499,7 @@ struct DYMessagesScreen: View {
             }
             DYLiveModel.log("DDNATIVECHAT attach notReady \(diag) → reload chat page")
             web.load(URLRequest(url: URL(string: "https://www.douyin.com/chat")!))
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(nanoseconds: UInt64(3) * 1_000_000_000)
             guard !Task.isCancelled, navigation.chatID == row.id else { return }
             result = await DYChatOpener.open(row, web: web)
         }
@@ -1511,7 +1511,7 @@ struct DYMessagesScreen: View {
             // 回归：DOUDUO_CHATSEND=<文字> → 进会话后填进原生输入框并走正常发送（同手点「发送」）
             if let t = ProcessInfo.processInfo.environment["DOUDUO_CHATSEND"], !t.isEmpty, !Self.debugSent {
                 Self.debugSent = true
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000)
                 composer.edit(text: t, selection: NSRange(location: (t as NSString).length, length: 0))
                 try? await Task.sleep(for: .milliseconds(300))
                 await composer.perform(.send)
@@ -2410,7 +2410,7 @@ struct DYNoticeListScreen: View {
                     .onReceive(bridge.$signReady) { ok in
                         guard ok else { return }
                         replyErr = DYCommentPanel.signDoneText
-                        Task { @MainActor in try? await Task.sleep(for: .seconds(3)); if replyErr == DYCommentPanel.signDoneText { replyErr = nil } }
+                        Task { @MainActor in try? await Task.sleep(nanoseconds: UInt64(3) * 1_000_000_000); if replyErr == DYCommentPanel.signDoneText { replyErr = nil } }
                     }
             } else if let e = replyErr {
                 Text(e).font(.caption2).foregroundStyle(e == DYCommentPanel.signDoneText ? .green : .red).accessibilityIdentifier("douyin.notice.reply.err")
@@ -3560,7 +3560,7 @@ struct DYForwardScreen: View {
         }
         .task(id: copiedLink) {
             guard copiedLink else { return }
-            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64(3) * 1_000_000_000) } catch { return }
             copiedLink = false
         }
         .sheet(isPresented: $showContacts) {

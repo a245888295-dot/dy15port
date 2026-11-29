@@ -540,7 +540,7 @@ extension DouyinBridge {
     func replyIsVisible(_ awemeID: String, thread: String, id: String) async -> Bool? {
         var cursor = 0
         for attempt in 0..<2 {
-            if attempt > 0 { try? await Task.sleep(for: .seconds(2)); cursor = 0 }
+            if attempt > 0 { try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000); cursor = 0 }
             for _ in 0..<3 {
                 guard let page = try? await fetchReplies(awemeID, commentID: thread, cursor: cursor) else { return nil }
                 if page.items.contains(where: { $0.id == id }) { return true }
@@ -1347,6 +1347,7 @@ struct DYListPlayer: View {
     let bridge: DouyinBridge
     let title: String
     @StateObject private var playback: DYListPlayback
+    @State private var lastCurrentID: String?
     /// 滚动位置单独一个状态：直接绑 currentID 的话，SwiftUI 在下一条滑过中线时就把它设成当前条并开播，
     /// 画面还在往上走就已经出声了。当前条只在收尾动画停住时（DYPagingSpeedBridge.didSettle）才切。
     @State private var scrollPos: String?
@@ -1446,6 +1447,8 @@ struct DYListPlayer: View {
             if offline { showComments = false }
         }
         .onChange(of: playback.currentID) { new in
+            let old = lastCurrentID
+            if new != nil { lastCurrentID = new }
             if new == nil, let old, playback.items.contains(where: { $0.id == old }) {
                 playback.currentID = old
                 return
@@ -1515,10 +1518,8 @@ struct DYListPlayer: View {
                 DYPagerStack(items: playback.items, currentID: playback.currentID, page: { item in
                     page(item, insets: insets)
                 })
-                .scrollTargetLayout()
                 .background(DYPagingSpeedBridge(ids: playback.items.map(\.id), currentID: Binding(get: { playback.currentID }, set: { playback.currentID = $0 })))
             }
-            .scrollTargetBehavior(.paging)
             .scrollPosition(id: $scrollPos, anchor: .center)
             .onAppear { scrollPos = playback.currentID }
             .onChange(of: playback.currentID) { new in if scrollPos != new { scrollPos = new } }
@@ -2172,7 +2173,7 @@ struct DYMineScreen: View {
         Self.cachedUser = nil; Self.cachedModels = [:]
         bridge.reload()
         onLogin()   // 外层刷新推荐流
-        try? await Task.sleep(for: .seconds(2))
+        try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000)
         await loadSelf()
         if showLoginAfter { try? await Task.sleep(for: .milliseconds(400)); showLogin = true }
     }
@@ -2356,7 +2357,7 @@ struct DYMineScreen: View {
         .sheet(isPresented: $showLogin, onDismiss: {
             // 网页登录组件把登录态写进共享 cookie：签名页重载后再读一次资料
             bridge.reload()
-            Task { try? await Task.sleep(for: .seconds(2)); await loadSelf() }
+            Task { try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000); await loadSelf() }
             onLogin()
         }) {
             DYAppLoginScreen()
@@ -3012,10 +3013,8 @@ struct DYFollowFeed: View {
                                         onNavigateLeft: onChannelDrag == nil ? onShowRecommendations : nil,
                                         onChannelDrag: onChannelDrag, onChannelDragEnd: onChannelDragEnd)
                     })
-                    .scrollTargetLayout()
                     .background(DYPagingSpeedBridge(ids: m.items.map(\.id), currentID: currentID))
                 }
-                .scrollTargetBehavior(.paging)
                 .scrollPosition(id: $scrollPos, anchor: .center)
                 .onAppear { scrollPos = currentID.wrappedValue }
                 .onChange(of: currentID.wrappedValue) { new in if scrollPos != new { scrollPos = new } }

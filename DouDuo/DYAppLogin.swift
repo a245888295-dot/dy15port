@@ -525,7 +525,7 @@ final class DYLoginPage: NSObject, ObservableObject, WKNavigationDelegate {
         var ok = await hasNewSession()
         // 网页跳走时 cookie 可能晚一点才写进来：再等几轮
         if !ok, web.url?.path.hasPrefix("/login_page") != true {
-            for _ in 0..<3 where !ok { try? await Task.sleep(for: .seconds(1)); ok = await hasNewSession() }
+            for _ in 0..<3 where !ok { try? await Task.sleep(nanoseconds: UInt64(1) * 1_000_000_000); ok = await hasNewSession() }
         }
         guard !loggedIn else { return }
         DYLiveModel.log("DDAPPLOGIN confirm newSession=\(ok) path=\(web.url?.path ?? "-")")

@@ -1,0 +1,118 @@
+// iOS 15 兼容层：把 DouDuo 用到的 iOS 16/17/18 与 Surface Duo（iOS 27）专属 API
+// 换成等价或空实现，避免逐个调用点改写。只影响能力缺失的部分，不改业务逻辑。
+import SwiftUI
+import UIKit
+
+// MARK: - Surface Duo 双屏「保留区域」
+// DouDuo 为微软 Duo 的铰链做了避让布局。iPhone 单屏没有这个区域，返回空数组即可，
+// 所有绕开铰链的分支自然走 else。
+
+enum DYReservedRegionKind {
+    case division
+    case occlusion
+    case fixed
+}
+
+enum DYReservedRegionLayoutDirection {
+    case fixed
+    case matchingLayoutDirection
+}
+
+struct DYReservedRegion {
+    var frame: CGRect = .zero
+    var isActive: Bool = false
+}
+
+extension GeometryProxy {
+    func reservedRegions(kind: DYReservedRegionKind,
+                         layoutDirectionBehavior: DYReservedRegionLayoutDirection = .fixed) -> [DYReservedRegion] {
+        []
+    }
+}
+
+// MARK: - onGeometryChange
+
+/// iOS 15 没有 onGeometryChange，用 GeometryReader + PreferenceKey 还原同样语义。
+private struct DYGeometryValueKey<T: Equatable>: PreferenceKey {
+    static var defaultValue: T? { nil }
+    static func reduce(value: inout T?, nextValue: () -> T?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
+extension View {
+    func onGeometryChange<T: Equatable>(for type: T.Type,
+                                        of transform: @escaping (GeometryProxy) -> T,
+                                        action: @escaping (T) -> Void) -> some View {
+        background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: DYGeometryValueKey<T>.self, value: transform(proxy))
+            }
+        )
+        .onPreferenceChange(DYGeometryValueKey<T>.self) { value in
+            if let value { action(value) }
+        }
+    }
+}
+
+// MARK: - 滚动阶段
+
+enum DYScrollPhase {
+    case idle
+    case tracking
+    case interacting
+    case decelerating
+    case animating
+}
+
+extension View {
+    /// iOS 18 的 onScrollPhaseChange：iOS 15 上退化成空实现，
+    /// 依赖它的「滚动中暂停预加载」等优化失效，但不影响播放本身。
+    func onScrollPhaseChangeCompat(_ action: @escaping (DYScrollPhase) -> Void) -> some View {
+        self
+    }
+}
+
+// MARK: - 工具栏（iOS 26）
+
+extension View {
+    /// iOS 26 的 toolbarVerticalBehavior：老系统上无所作为。
+    func toolbarVerticalBehaviorCompat<T>(_ value: T) -> some View { self }
+}
+
+// MARK: - iOS 26 工具栏环境值
+extension EnvironmentValues {
+    /// 竖排工具栏在屏幕哪一侧。iPhone 竖屏只有 .trailing，直接给常量。
+    var toolbarVerticalEdge: HorizontalEdge {
+        get { .trailing }
+        set {}
+    }
+}
+
+// MARK: - 不等圆角矩形（iOS 16 的 UnevenRoundedRectangle）
+
+struct DYUnevenRoundedRectangle: Shape {
+    var topLeadingRadius: CGFloat = 0
+    var bottomLeadingRadius: CGFloat = 0
+    var bottomTrailingRadius: CGFloat = 0
+    var topTrailingRadius: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let tl = min(topLeadingRadius, min(rect.width, rect.height) / 2)
+        let bl = min(bottomLeadingRadius, min(rect.width, rect.height) / 2)
+        let br = min(bottomTrailingRadius, min(rect.width, rect.height) / 2)
+        let tr = min(topTrailingRadius, min(rect.width, rect.height) / 2)
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX + tl, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - tr, y: rect.minY))
+        if tr > 0 { p.addArc(center: CGPoint(x: rect.maxX - tr, y: rect.minY + tr), radius: tr, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false) }
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - br))
+        if br > 0 { p.addArc(center: CGPoint(x: rect.maxX - br, y: rect.maxY - br), radius: br, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false) }
+        p.addLine(to: CGPoint(x: rect.minX + bl, y: rect.maxY))
+        if bl > 0 { p.addArc(center: CGPoint(x: rect.minX + bl, y: rect.maxY - bl), radius: bl, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false) }
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + tl))
+        if tl > 0 { p.addArc(center: CGPoint(x: rect.minX + tl, y: rect.minY + tl), radius: tl, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false) }
+        p.closeSubpath()
+        return p
+    }
+}

@@ -640,7 +640,7 @@ enum DYLiveAmbientBlur {
 final class DYLiveAmbientMemo<Value> {
     private var stored: [String: Value] = [:]
     private var order: [String] = []
-    private(set) var renders = 0
+    @Published private(set) var renders = 0
     let limit: Int
 
     init(limit: Int = 4) { self.limit = max(1, limit) }

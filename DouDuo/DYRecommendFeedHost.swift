@@ -287,7 +287,7 @@ extension DYRecommendFeedHost {
     private func scheduleOnlineRecovery() {
         guard feed.onlineRecoveryTask == nil else { return }
         feed.onlineRecoveryTask = Task {
-            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64(10) * 1_000_000_000) } catch { return }
             await resumeOnlineRecommendations()
             if !Task.isCancelled { feed.onlineRecoveryTask = nil }
         }

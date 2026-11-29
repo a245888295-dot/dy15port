@@ -146,7 +146,7 @@ final class DYLiveModel: ObservableObject {
     @Published var error: String?
     @Published var playbackError: String?
     @Published var loading = false
-    private(set) var fetchedAt = Date.distantPast
+    @Published private(set) var fetchedAt = Date.distantPast
     @Published var ready = false
     /// 当前这一路解码出的画面尺寸。只在尺寸变化时更新，用来重新判断横屏分屏。
     @Published var playbackVideoSize: CGSize = .zero
@@ -204,7 +204,7 @@ final class DYLiveModel: ObservableObject {
     /// 当前这一路。切到预加载好的下一间时会换成那一路（见「预加载下一间」），所以不是常量。
     @Published private(set) var vlc = VLCPlayerController()
     /// 当前这一路自己的画面视图：界面只负责把它挂上去，换台时连视图一起换，已经在出画的画面不用重连
-    private(set) var videoView = VLCPlayerUIView()
+    @Published private(set) var videoView = VLCPlayerUIView()
     private var requestGeneration = UUID()
     private var loadedRoom: String?
     private var roomRef: DYLiveRoom?
@@ -1002,7 +1002,7 @@ final class DYLiveModel: ObservableObject {
         retryTask?.cancel()
         let generation = streamGeneration
         retryTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(6)) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64(6) * 1_000_000_000) } catch { return }
             guard let self else { return }
             guard DYLivePlaybackGate.acceptEvent(currentGeneration: self.streamGeneration, eventGeneration: generation, ownerRoomID: self.loadedRoom, eventRoomID: self.loadedRoom),
                   self.liveCanProgress else { return }
@@ -1700,7 +1700,7 @@ struct DYLiveFeed: View {
         }
         // 进直播间：隐藏时间 / 信号（官方同款，横屏时它们会盖住右上角的在线人数）；预览时照常显示。
         // 直播页嵌在分页容器里，statusBarHidden 挂这里传不到窗口，改由根视图按 DDStatusBarPolicy 藏
-        .onChange(of: active && model.entered, initial: true) { hide in DDStatusBarPolicy.shared.liveRoom = hide }
+        .onChange(of: active && model.entered) { hide in DDStatusBarPolicy.shared.liveRoom = hide }
         .onDisappear { DDStatusBarPolicy.shared.liveRoom = false }
         .onLiveHingeChange { status in
             hingeStatus = status
@@ -2292,7 +2292,6 @@ struct DYLiveFeed: View {
                 }
             }.scrollTargetLayout()
         }
-        .scrollTargetBehavior(.paging)
         .scrollPosition(id: $scrollID)
         
         
@@ -2788,7 +2787,7 @@ private struct DYLiveRoomPage: View {
         DYLiveModel.log("DDLIVE_FOLLOW room=\(room.id) ok=\(failure == nil)")
         followMsg = failure
         guard failure != nil else { return }
-        try? await Task.sleep(for: .seconds(3))
+        try? await Task.sleep(nanoseconds: UInt64(3) * 1_000_000_000)
         if followMsg == failure { followMsg = nil }
     }
     private func viewerStrip(avatars: Bool) -> some View {

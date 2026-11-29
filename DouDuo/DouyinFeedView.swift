@@ -2005,10 +2005,10 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                 let parts = spec.split(separator: ",").compactMap { Double($0) }
                 let count = Int(parts.first ?? 20), dwell = parts.count > 1 ? parts[1] : 4
                 Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(6))
+                    try? await Task.sleep(nanoseconds: UInt64(6) * 1_000_000_000)
                     for n in 0..<count {
                         guard let id = currentID, let i = currentIndex, i + 1 < feed.items.count else {
-                            try? await Task.sleep(for: .seconds(2)); continue
+                            try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000); continue
                         }
                         // 交替：短停（模拟刷走）/ 长停（模拟看完一部分）
                         let wait = n % 4 == 3 ? dwell * 4 : dwell
@@ -2222,7 +2222,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
             #if DEBUG
             // 模拟器无触摸输入：DOUDUO_MSGTEST=1 → 起播后自动打开消息页
             if ProcessInfo.processInfo.environment["DOUDUO_MSGTEST"] == "1" {
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(nanoseconds: UInt64(8) * 1_000_000_000)
                 showMessages = true
                 DYLiveModel.log("DDMSGTEST auto-open messages")
             }
@@ -2231,7 +2231,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
         .task {
             // 只预取一页直播元数据，不拉流、不进房；用户点直播时不必再从零等列表。
             guard tab != .live else { return }
-            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000) } catch { return }
             guard live.rooms.isEmpty, !Task.isCancelled else { return }
             await live.load(bridge, reset: true)
         }
@@ -3337,7 +3337,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
                 let parts = spec.split(separator: ",").compactMap { Double($0) }
                 let count = Int(parts.first ?? 3), dwell = parts.count > 1 ? parts[1] : 3
                 Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(6))
+                    try? await Task.sleep(nanoseconds: UInt64(6) * 1_000_000_000)
                     for _ in 0..<count {
                         try? await Task.sleep(for: .seconds(dwell))
                         guard let id = currentID, let i = feed.items.firstIndex(where: { $0.id == id }), i + 1 < feed.items.count else { continue }
@@ -3516,7 +3516,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
             #if DEBUG
             // 模拟器无触摸输入：DOUDUO_MSGTEST=1 → 起播后自动打开消息页
             if ProcessInfo.processInfo.environment["DOUDUO_MSGTEST"] == "1" {
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(nanoseconds: UInt64(8) * 1_000_000_000)
                 showMessages = true
                 DYLiveModel.log("DDMSGTEST auto-open messages")
             }
@@ -3525,7 +3525,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
         .task {
             // 只预取一页直播元数据，不拉流、不进房；用户点直播时不必再从零等列表。
             guard tab != .live else { return }
-            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            do { try await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000) } catch { return }
             guard live.rooms.isEmpty, !Task.isCancelled else { return }
             await live.load(bridge, reset: true)
         }
@@ -3629,7 +3629,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
             let wide = DYFeedOrientation.playAreaIsWide(geo)
             flatArrangement(geo)
                 .onAppear { feed.screenWide = wide }
-                .onChange(of: geo.safeAreaInsets, initial: true) { value in
+                .onChange(of: geo.safeAreaInsets) { value in
                     insets = value
                     if !showComments { compactHeaderInsets = value }
                 }
@@ -3642,7 +3642,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
                 // The author page owns the work's full-screen cover. Keep that
                 // exact presenter mounted during a fold, then move the author
                 // page only after the user dismisses the work.
-                .onChange(of: measuredSidePanel, initial: true) { measured in
+                .onChange(of: measuredSidePanel) { measured in
                     if !authorWorkOpen { supportsSidePanel = measured }
                 }
                 .onChange(of: authorWorkOpen) { open in
@@ -5273,7 +5273,6 @@ struct DYCommentPanel: View {
                         Text("还没有评论").font(.footnote).foregroundStyle(.themeTextSecondary).frame(maxWidth: .infinity)
                     }
                 }
-                .scrollTargetLayout()   // 评论位置记忆要知道哪条在屏幕最上面
                 .padding(16)
             }
             .accessibilityIdentifier("douyin.comments.list")
@@ -5383,7 +5382,6 @@ struct DYCommentPanel: View {
                         .padding(.trailing, trailingInset)
                         .padding(.bottom, 16)
                     }
-                    .scrollTargetLayout()
                     .padding(.top, showsCaption ? 0 : 16)
                 }
                 .clipped()
@@ -5617,7 +5615,7 @@ struct DYCommentPanel: View {
         .onChange(of: draft) { text in DYCommentDraftStore.save(currentDraftKey, text: text) }
         .onChange(of: replyTo?.id) { _ in switchDraftTarget() }
         // 选着要回复的人 / 输入框里有字：半折叠下半屏不切成触控板（DYTouchpad）
-        .onChange(of: replyTo != nil, initial: true) { busy in DYTouchpadHold.shared.composing = busy }
+        .onChange(of: replyTo != nil) { busy in DYTouchpadHold.shared.composing = busy }
         .onDisappear { DYTouchpadHold.shared.composing = false }
         .alert("这条可能已经发出去了", isPresented: Binding(get: { confirmResend != nil }, set: { if !$0 { confirmResend = nil } })) {
             Button("仍要重发") { if let id = confirmResend { Task { await deliver(id) } }; confirmResend = nil }
@@ -5785,7 +5783,7 @@ struct DYCommentPanel: View {
         guard ok, sendErr == Self.waitSignText else { return }
         sendErr = Self.signDoneText
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(nanoseconds: UInt64(3) * 1_000_000_000)
             if sendErr == Self.signDoneText { sendErr = nil }
         }
     }
@@ -6098,7 +6096,7 @@ struct DYCommentPanel: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             highlight = target
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(nanoseconds: UInt64(6) * 1_000_000_000)
             withAnimation(.easeOut(duration: 0.8)) { if highlight == target { highlight = nil } }
         }
     }

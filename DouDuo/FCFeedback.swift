@@ -810,7 +810,7 @@ struct FCMyFeedbackScreen: View {
         .task {
             while !Task.isCancelled {
                 await store.refresh()
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(nanoseconds: UInt64(15) * 1_000_000_000)
             }
         }
     }

@@ -5,7 +5,7 @@ struct DYMessageNavigation {
         case category(DYMsgRoute)
         case chat(String, origin: DYMsgRoute?)
     }
-    private(set) var detail: Detail?
+    @Published private(set) var detail: Detail?
     var hasDetail: Bool { detail != nil }
     var isChat: Bool {
         if case .chat = detail { return true }

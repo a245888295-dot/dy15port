@@ -93,7 +93,7 @@ struct DYSearchPresentation: ViewModifier {
         }
         // Moving search between its pane and cover would otherwise dismiss a
         // result player presented by that search view.
-        .onChange(of: measuredSplit, initial: true) { measured in
+        .onChange(of: measuredSplit) { measured in
             if session?.presentsVideo != true { allowsSplit = measured }
         }
         .onChange(of: session?.presentsVideo == true) { playing in
@@ -101,7 +101,7 @@ struct DYSearchPresentation: ViewModifier {
         }
         // Publish the available layout before opening search, so the video does
         // not briefly deactivate/reactivate and lose a user's paused state.
-        .onChange(of: allowsSplit, initial: true) { value in isSplit = value }
+        .onChange(of: allowsSplit) { value in isSplit = value }
         .fullScreenCover(isPresented: fullScreen) {
             if let session { search(session) }
         }

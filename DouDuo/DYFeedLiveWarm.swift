@@ -70,7 +70,7 @@ final class DYFeedLiveWarm {
     }
 
 
-    private(set) var frames: [String: UIImage] = [:]
+    @Published private(set) var frames: [String: UIImage] = [:]
     private var frameAt: [String: Date] = [:]
     private var probe: (roomID: String, controller: VLCPlayerController, view: VLCPlayerUIView, task: Task<Void, Never>)?
     static let frameFresh: TimeInterval = 20

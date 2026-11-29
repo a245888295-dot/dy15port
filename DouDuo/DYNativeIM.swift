@@ -248,9 +248,9 @@ final class DYNativeIM {
                                        .info: "/v2/conversation/get_info_list", .initSync: "/v1/message/get_message_by_init"]
 
     private var seq = UInt64(10000 + Int(Date().timeIntervalSince1970) % 50000)
-    private(set) var selfUID: UInt64 = 0
+    @Published private(set) var selfUID: UInt64 = 0
     /// 会话缓存（id → 会话），拿票据用
-    private(set) var conversations: [String: DYIMConversation] = [:]
+    @Published private(set) var conversations: [String: DYIMConversation] = [:]
     #if DEBUG
     var debugLastInitItem: Data?
     #endif

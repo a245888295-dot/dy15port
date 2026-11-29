@@ -20,7 +20,7 @@ final class DYTouchpadLink {
         var lockBoost: () -> Void
         var unlockBoost: () -> Void
     }
-    private(set) var player: Player?
+    @Published private(set) var player: Player?
     func attach(_ p: Player) { player = p }
     func detach(_ owner: UUID) { if player?.owner == owner { player = nil } }
 }

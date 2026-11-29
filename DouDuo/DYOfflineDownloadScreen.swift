@@ -73,7 +73,7 @@ struct DYOfflineDownloadScreen: View {
         .navigationTitle("离线视频")
         .navigationBarTitleDisplayMode(.inline)
         .task { await downloads.refreshRetention() }
-        .onChange(of: targetCount, initial: true) { count in
+        .onChange(of: targetCount) { count in
             if !DYOfflineDownloads.downloadCounts.contains(count) { targetCount = DYOfflineDownloads.defaultDownloadTarget }
         }
         .onChange(of: downloading) { active in

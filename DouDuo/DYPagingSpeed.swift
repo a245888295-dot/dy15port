@@ -93,7 +93,11 @@ final class DYPagingSpeedHost: UIView {
         guard let duration else { detach(); return }
         if let proxy { proxy.duration = duration; return }
         // Never chain multiple owners or touch a horizontal/non-paging scroll view.
-        guard scroll.isPagingEnabled, !(scroll.delegate is DYPagingDelegate) else { return }
+        // iOS 15 没有 SwiftUI 的 scrollTargetBehavior(.paging)，这里自己打开整页吸附；
+        // 吸附落点由本代理的 scrollViewWillEndDragging 计算，不依赖系统分页。
+        scroll.isPagingEnabled = true
+        scroll.decelerationRate = .fast
+        guard !(scroll.delegate is DYPagingDelegate) else { return }
         let next = DYPagingDelegate(scroll: scroll, duration: duration,
             ids: { [weak self] in self?.ids ?? [] },
             currentID: { [weak self] in self?.currentID },
