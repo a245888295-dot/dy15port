@@ -138,7 +138,11 @@ enum DDLogWriter {
             handle = try? FileHandle(forWritingTo: url)
             handle?.seekToEndOfFile()
             // 进程重启后接着上次的大小算，轮转判断才不会从 0 重新开始
-            written = (FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+            if let attr = try? FileManager.default.attributesOfItem(atPath: url.path), let n = attr[.size] as? Int {
+                written = n
+            } else {
+                written = 0
+            }
         }
         handle?.write(Data(line.utf8))
         written += line.utf8.count

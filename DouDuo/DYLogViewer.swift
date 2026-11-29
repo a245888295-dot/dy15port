@@ -23,7 +23,7 @@ struct DYLogViewerScreen: View {
     private static let maxRows = 600
 
     private var shown: [String] {
-        var out = lines.reversed()
+        var out = Array(lines.reversed())
         if onlyIssues {
             out = out.filter { Self.isIssue($0) }
         }
