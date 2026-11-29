@@ -5,6 +5,15 @@ import AVFoundation
 /// 前后台过渡用 AppDelegate。Scene 的 onChange 在部分切后台路径下不触发。
 /// 短视频仍在这里暂停。直播继续或静音由「后台直播声音」在同一条生命周期里决定。
 final class DouDuoAppDelegate: NSObject, UIApplicationDelegate {
+    /// 只有播放页的「横屏全屏」期间才允许横过来，其余时候一律锁竖屏（Info.plist 里已允许横屏，
+    /// 靠这里动态收回，否则用户在任何页面转手机界面都会跟着翻）。
+    static var landscapeAllowed = false
+
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        Self.landscapeAllowed ? .landscapeRight : .portrait
+    }
+
     func applicationWillResignActive(_ application: UIApplication) {
         DDPlayback.shared.pauseForInactivity()
     }

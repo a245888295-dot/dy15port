@@ -4108,6 +4108,11 @@ struct DYUpstreamVideoPage: View {
     @State private var heart = false
     @State private var shareCoversOfflineVideo = false
     @State private var saving = false
+    /// 横屏全屏：只有横屏素材才有意义（竖屏素材铺满就是现在的样子）
+    @StateObject private var theater = DYTheaterState.shared
+    private var theaterOwner: String { "page-" + item.id }
+    /// 素材本身是横的（宽 > 高）。竖屏设备上它只能按完整画面显示，需要转横屏才看得大。
+    private var landscapeVideo: Bool { item.width > 0 && item.height > 0 && item.width > item.height }
     @FocusState private var danmakuFocused: Bool
     @StateObject private var dm = DYDanmakuModel()
     @AppStorage(DYVideoFit.preferenceKey) private var autoFit = true
@@ -4160,7 +4165,7 @@ struct DYUpstreamVideoPage: View {
                                         heart = true
                                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { heart = false }
                                     },
-                                    onSavePosition: onSavePosition, onClose: {}, fillWidth: autoFit,
+                                    onSavePosition: onSavePosition, onClose: {}, fillWidth: theater.on ? false : autoFit,
                                     onFillWidthChange: { autoFit = $0 },
                                     danmaku: danmakuOn ? dm.items : [],
                                     altURL: usesOfflineFile ? nil : source,
@@ -4199,6 +4204,8 @@ struct DYUpstreamVideoPage: View {
 
             if commentsOpen {
                 // 评论打开：视频上的按钮 / 信息全部收起，评论在最顶层
+            } else if theater.on {
+                // 横屏全屏：画面上只留一个退出按钮，其他 UI 全部让开
             } else if chromeMode.usesRail {
                 // 简洁 / 极简：整组按钮跟着系统侧栏边缘走
                 DYAdaptiveActionRail { edge in
@@ -4239,15 +4246,27 @@ struct DYUpstreamVideoPage: View {
                 DYDanmakuBar(model: dm, focused: $danmakuFocused, onSend: sendDanmaku).padding(.bottom, max(insets.bottom, 12) + 6)
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if theater.on {
+                DYTheaterExitButton { theater.exit(theaterOwner) }
+                    .padding(.top, 10)
+                    .padding(.trailing, 16)
+            }
+        }
         .preference(key: DYFeedInputActivePreference.self, value: isCurrent && dm.showInput)
         .preference(key: DYFeedComposerPreference.self, value: composerEntry)
         .preference(key: DYFeedRailPreference.self, value: railEntry(fg))
         .preference(key: DYTouchpadActionsKey.self, value: isCurrent && onBack == nil ? DYTouchpadActions(id: item.id, view: AnyView(actions(fg))) : nil)
         .animation(.snappy, value: heart)
         .onChange(of: isCurrent) { c in
-            if !c { dm.showInput = false }
+            if !c {
+                dm.showInput = false
+                // 滑走了就退出全屏：下一条可能是竖屏素材，横着看会变形
+                theater.exit(theaterOwner)
+            }
             if c, onBack == nil { DYBoostRouter.shared.adopt(boost) }
         }
+        .onDisappear { theater.exit(theaterOwner) }
         .onAppear { if isCurrent, onBack == nil { DYBoostRouter.shared.adopt(boost) } }
         // 弹幕：轮到这条时才拉（一次拉整条视频的）——共用 DYDanmakuModel
         .task(id: isCurrent) { await dm.load(item, isCurrent: isCurrent, bridge: bridge) }
@@ -4408,7 +4427,18 @@ struct DYUpstreamVideoPage: View {
         ]
         if !chromeMode.usesRail { out.append(DYRailSlot(id: "douyin.search", icon: "magnifyingglass", tint: fg, action: onSearch)) }
         if item.images.isEmpty {
-            out.append(DYRailSlot.fit(fill: autoFit, tint: fg) { autoFit.toggle(); onToast?(autoFit ? "铺满：开" : "完整画面") })
+            if landscapeVideo {
+                // 横屏素材在竖屏里：「铺满宽度」按设计不生效（异向素材强制完整画面），点了像没反应。
+                // 换成真正的横屏全屏——官方 App 在这里也是把画面转横。
+                out.append(DYRailSlot(id: "douyin.theater",
+                                      icon: "arrow.up.left.and.arrow.down.right",
+                                      tint: fg,
+                                      label: theater.on ? "退出全屏" : "全屏") {
+                    if theater.on { theater.exit(theaterOwner) } else { theater.enter(theaterOwner) }
+                })
+            } else {
+                out.append(DYRailSlot.fit(fill: autoFit, tint: fg) { autoFit.toggle(); onToast?(autoFit ? "铺满：开" : "完整画面") })
+            }
         }
         return out
     }
