@@ -43,6 +43,21 @@ struct DYAppLoginScreen: View {
                     form
                         .background(Color.ddBackground)
                 }
+                // 网页层露出来时给一句说明：这是抖音自己的页面，按它的提示操作就行
+                if page.needsWeb {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "info.circle")
+                            Text("这是抖音自己的登录网页，按它的提示操作；完成后点「回到登录」或关闭")
+                                .font(.caption)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(.thinMaterial)
+                        Spacer(minLength: 0)
+                    }
+                    .allowsHitTesting(false)
+                }
             }
             .navigationTitle(page.needsWeb ? "抖音安全验证" : "登录抖音")
             .navigationBarTitleDisplayMode(.inline)
@@ -100,6 +115,15 @@ struct DYAppLoginScreen: View {
                     Text(msg).font(.footnote).foregroundStyle(theme.status.danger.color(for: scheme))
                         .accessibilityIdentifier("douyin.login.message")
                 }
+                // 兜底出口：抖音在网页里弹的东西（滑块、二次验证、风控提示）原生界面认不出来时，
+                // 至少能让用户切到网页那层自己看、自己点。以前没有这个口子，失败就是干瞪眼。
+                Button {
+                    page.needsWeb = true
+                } label: {
+                    Label("在网页里完成登录", systemImage: "safari")
+                        .font(.footnote)
+                }
+                .accessibilityIdentifier("douyin.login.openweb")
                 Text("登录走的是抖音网页版自己的登录，账号密码不经过本 App。登录即代表同意抖音《用户协议》和《隐私政策》。")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -416,14 +440,45 @@ final class DYLoginPage: NSObject, ObservableObject, WKNavigationDelegate {
         const ci = [...document.querySelectorAll('input')].find(i => /验证码/.test(i.placeholder || ''));
         if (!ci) return 'no-code-input';
         set(ci, "\#(code)");
-        await new Promise(r => setTimeout(r, 300));
-        const btn = [...document.querySelectorAll('div,button')].find(e => e.childElementCount === 0 && vis(e) && (e.innerText || '').trim() === '登录');
+        ci.blur();
+        await new Promise(r => setTimeout(r, 350));
+        const pick = () => [...document.querySelectorAll('div,button,span')]
+            .filter(e => vis(e) && (e.innerText || '').trim() === '登录')
+            .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return ra.width * ra.height - rb.width * rb.height; })
+            .find(e => e.getBoundingClientRect().width > 60);
+        const btn = pick();
         if (!btn) return 'no-login';
+        btn.scrollIntoView({ block: 'center' });
+        const rr = btn.getBoundingClientRect();
+        const opt = { bubbles: true, cancelable: true, composed: true, view: window,
+                      clientX: rr.x + rr.width / 2, clientY: rr.y + rr.height / 2,
+                      button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+        try { btn.dispatchEvent(new PointerEvent('pointerdown', opt)); } catch (e) {}
+        btn.dispatchEvent(new MouseEvent('mousedown', opt));
+        try { btn.dispatchEvent(new PointerEvent('pointerup', opt)); } catch (e) {}
+        btn.dispatchEvent(new MouseEvent('mouseup', opt));
         btn.click();
+        // 第一次点击经常只起到「让按钮失焦 / 让校验跑一遍」的作用，请求没出去。
+        // 1.2 秒后如果还在登录页，再点一次（真在提交时按钮已 disabled，补点无副作用）。
+        await new Promise(r => setTimeout(r, 1200));
+        if (location.pathname.indexOf('/login_page') === 0) {
+            const again = pick();
+            if (again && !again.disabled && again.getAttribute('aria-disabled') !== 'true') again.click();
+        }
         return 'clicked';
         """#, tag: "login")
         loginClickedAt = Date()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.busy = false }
+        // 12 秒还没结果：不能再静默转圈。把网页露出来让用户看到抖音的真实提示（或直接在网页里完成），
+        // 同时给一条明确说明——以前这里只管把 busy 关掉，失败时界面什么都不说。
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            guard let self else { return }
+            self.busy = false
+            guard !self.loggedIn, !self.savingTrust, self.message == nil, !self.needsWeb, !self.askScan else { return }
+            self.message = "登录没有完成（抖音网页没有给出结果）。已切到网页视图，可以直接看抖音的提示，也能在网页里完成登录。"
+            self.needsWeb = true
+            DYLiveModel.log("DDAPPLOGIN login-timeout path=\(self.web.url?.path ?? "-")")
+        }
     }
 
     func showCodeTab() { run(Self.base + "const t = find(/^验证码登录$/); if (t) t.click(); return 'tab';", tag: "tab") }
@@ -448,7 +503,7 @@ final class DYLoginPage: NSObject, ObservableObject, WKNavigationDelegate {
         const qrImg = qrs.filter(vis).pop() || qrs[0];
         const leaf = [...document.querySelectorAll('*')].filter(e => e.childElementCount === 0 && vis(e) && e.innerText && e.innerText.trim().length < 40).map(e => e.innerText.trim());
         const cd = leaf.map(t => (t.match(/^(\d+)s后重新发送$/) || [])[1]).find(Boolean);
-        const tip = leaf.find(t => /错误|有误|频繁|失败|过期|不正确|格式|稍后|上限|异常|风险/.test(t));
+        const tip = leaf.find(t => t.length <= 30 && /错误|有误|频繁|失败|过期|不正确|格式|稍后|上限|异常|风险|未通过|不通过|受限|限制|重试|重新获取|请先|未完成|拒绝/.test(t));
         const qrTip = leaf.find(t => /扫码成功|已扫码|确认登录|已失效|二维码已过期|刷新/.test(t));
         const frames = [...document.querySelectorAll('iframe')].filter(f => { const r = f.getBoundingClientRect(); return r.width > 200 && r.height > 150; }).length;
         const scanAsk = leaf.find(t => /扫码验证|扫码确认|请使用抖音.*扫|抖音App扫码|扫一扫验证/.test(t)) || null;
