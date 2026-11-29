@@ -1,0 +1,76 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache VLCKit
+        id: vlckit
+        uses: actions/cache@v4
+        with:
+          path: Vendor/VLCKit/VLCKit-all.xcframework
+          key: vlckit-3.6.0-all
+
+      - name: Fetch VLCKit
+        if: steps.vlckit.outputs.cache-hit != 'true'
+        run: ./scripts/fetch-vlckit.sh
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project DY15Port.xcodeproj \
+            -scheme DY15Port \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > build.log 2>&1 || true
+
+      - name: Error digest
+        if: always()
+        run: |
+          echo "=== 错误总数 ==="
+          grep -c "error:" build.log || true
+          echo "=== 前 80 条（去重） ==="
+          grep "error:" build.log | sed 's|.*/DouDuo/||' | sort -u | head -80
+
+      - name: Fail if build failed
+        run: |
+          if ! grep -q "BUILD SUCCEEDED" build.log; then
+            echo "构建失败"
+            exit 1
+          fi
+
+      - name: Package unsigned IPA
+        if: success()
+        run: |
+          APP="build/Build/Products/Release-iphoneos/DY15Port.app"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry DY15Port-unsigned.ipa Payload
+          echo "== MinimumOSVersion =="
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist"
+          du -h DY15Port-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: DY15Port-unsigned
+          path: DY15Port-unsigned.ipa

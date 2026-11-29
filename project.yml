@@ -1,0 +1,64 @@
+name: DY15Port
+options:
+  bundleIdPrefix: me.dy15port
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  VLCKitSPM:
+    path: Vendor/VLCKit
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    OTHER_SWIFT_FLAGS: "$(inherited) -file-prefix-map $(HOME)=~ -debug-prefix-map $(HOME)=~"
+    OTHER_CFLAGS: "$(inherited) -ffile-prefix-map=$(HOME)=~"
+targets:
+  DY15Port:
+    type: application
+    platform: iOS
+    sources:
+      - path: DouDuo
+    dependencies:
+      - package: VLCKitSPM
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.dy15port.app
+        PRODUCT_NAME: DY15Port
+        SWIFT_OBJC_BRIDGING_HEADER: DouDuo/DouDuo-Bridging-Header.h
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: YES
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: 保存视频和图集到相册
+        INFOPLIST_KEY_NSCameraUsageDescription: 发布作品时拍摄视频或照片
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: 发布作品时录制视频的声音
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: 发布作品时从相册选择视频或图片
+    info:
+      path: DouDuo/Info.plist
+      properties:
+        CFBundleDisplayName: DY15Port
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        UIBackgroundModes: [audio]
+        CADisableMinimumFrameDurationOnPhone: true
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: false
+schemes:
+  DY15Port:
+    build:
+      targets:
+        DY15Port: all
+    run:
+      config: Release
