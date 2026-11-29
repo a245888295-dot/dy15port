@@ -116,12 +116,15 @@ enum DDLogWriter {
     /// 带月-日：问题反馈附带日志时能和提交时间对上（以前只有时分秒，跨天分不清）
     nonisolated(unsafe) static let formatter: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MM-dd HH:mm:ss"; return f }()
     nonisolated(unsafe) private static var handle: FileHandle?
+    /// 已经写进文件的字节数（只在 queue 上读写），用来判断要不要轮转
+    nonisolated(unsafe) private static var written = 0
     /// 储存空间页「清理缓存」：删掉诊断日志 ddlog.txt，下次写日志时重建
     static func clear() async -> Bool {
         await withCheckedContinuation { continuation in
             queue.async {
                 try? handle?.close()
                 handle = nil
+                written = 0
                 let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("ddlog.txt")
                 continuation.resume(returning: DYStorageFiles.removeIfPresent(url))
             }
@@ -134,8 +137,29 @@ enum DDLogWriter {
             if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
             handle = try? FileHandle(forWritingTo: url)
             handle?.seekToEndOfFile()
+            // 进程重启后接着上次的大小算，轮转判断才不会从 0 重新开始
+            written = (FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
         }
         handle?.write(Data(line.utf8))
+        written += line.utf8.count
+        // 超过 4 MB 只留最后 1 MB：日志是诊断用的，不该无限长到占满存储、拖慢分享
+        if written > 4 << 20 { rotate() }
+    }
+
+    /// 在写日志的串行队列上调用，不需要额外加锁
+    private static func rotate() {
+        guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let url = dir.appendingPathComponent("ddlog.txt")
+        try? handle?.close()
+        handle = nil
+        guard let data = try? Data(contentsOf: url) else { written = 0; return }
+        var keep = Data(data.suffix(1 << 20))
+        // 从中间切会留半行，丢掉
+        if let nl = keep.firstIndex(of: 0x0A) { keep = Data(keep[(nl + 1)...]) }
+        try? keep.write(to: url)
+        handle = try? FileHandle(forWritingTo: url)
+        handle?.seekToEndOfFile()
+        written = keep.count
     }
 }
 

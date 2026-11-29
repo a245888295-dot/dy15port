@@ -150,6 +150,16 @@ struct DYSettingsScreen: View {
                 } header: { Text("反馈") }
 
                 Section {
+                    NavigationLink { DYLogViewerScreen() } label: {
+                        DDSettingRow(icon: "doc.text.magnifyingglass", tint: .purple, title: "运行日志",
+                                     subtitle: "排查用：只记在本机，不上传") { EmptyView() }
+                    }
+                    .accessibilityIdentifier("settings.logs")
+                } header: { Text("诊断") } footer: {
+                    Text("日志在后台队列写盘，不占播放心跳；超过 4 MB 自动只留最近 1 MB。")
+                }
+
+                Section {
                     NavigationLink {
                         DDAboutScreen()
                     } label: {
