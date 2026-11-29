@@ -132,10 +132,10 @@ struct DouyinWebScreen: View {
     /// 一颗可拖的悬浮钮：点开菜单（关闭 / 后退 / 刷新 / 回推荐 / 缩放）
     private var handle: some View {
         Menu {
-            Button("网页后退一页", systemImage: "arrow.uturn.backward") { model.web?.goBack() }
+            DYSystemImageButton(title: "网页后退一页", systemImage: "arrow.uturn.backward") { model.web?.goBack() }
                 .disabled(!model.canGoBack)
-            Button("刷新", systemImage: "arrow.clockwise") { model.web?.reload() }
-            Button("推荐（上下滑）", systemImage: "play.square.stack") { model.web?.evaluateJavaScript(DouyinWeb.goRecommendJS) }
+            DYSystemImageButton(title: "刷新", systemImage: "arrow.clockwise") { model.web?.reload() }
+            DYSystemImageButton(title: "推荐（上下滑）", systemImage: "play.square.stack") { model.web?.evaluateJavaScript(DouyinWeb.goRecommendJS) }
             Picker("页面缩放", selection: $zoom) {
                 ForEach(DouyinWeb.zoomSteps, id: \.self) { z in
                     Text("\(Int(z * 100))%").tag(z)

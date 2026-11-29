@@ -23,16 +23,16 @@ struct DYUploadScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭", systemImage: "xmark") { dismiss() }
+                    DYSystemImageButton(title: "关闭", systemImage: "xmark") { dismiss() }
                         .accessibilityIdentifier("douyin.upload.close")
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
                     Menu {
-                        Button("发布视频", systemImage: "video") { page.open(.video) }
-                        Button("发布图文", systemImage: "photo.on.rectangle") { page.open(.image) }
-                        Button("作品管理", systemImage: "list.bullet.rectangle") { page.open(.manage) }
+                        DYSystemImageButton(title: "发布视频", systemImage: "video") { page.open(.video) }
+                        DYSystemImageButton(title: "发布图文", systemImage: "photo.on.rectangle") { page.open(.image) }
+                        DYSystemImageButton(title: "作品管理", systemImage: "list.bullet.rectangle") { page.open(.manage) }
                         Divider()
-                        Button("重新加载", systemImage: "arrow.clockwise") { page.web.reload() }
+                        DYSystemImageButton(title: "重新加载", systemImage: "arrow.clockwise") { page.web.reload() }
                     } label: {
                         Label("更多", systemImage: "ellipsis.circle")
                     }

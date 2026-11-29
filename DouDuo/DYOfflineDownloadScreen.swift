@@ -64,8 +64,8 @@ struct DYOfflineDownloadScreen: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .scrollEdgeEffectHidden(true, for: .bottom)
+        
+        
         .background(Color.ddBackground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             downloadButton

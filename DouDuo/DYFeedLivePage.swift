@@ -198,7 +198,7 @@ struct DYFeedLivePage: View {
             DYRailSlot(id: "douyin.collect", icon: "eye", text: liveTotal ?? "", tint: fg, label: "本场看过", reservesText: true, iconScale: 0.8, action: enter),
             DYRailSlot.fit(fill: fillWidth, tint: fg) { fillWidth.toggle() },
         ], tint: fg, moreID: "douyin.feed.live.more") {
-            Button("进入直播间", systemImage: "dot.radiowaves.left.and.right") { enter() }
+            DYSystemImageButton(title: "进入直播间", systemImage: "dot.radiowaves.left.and.right") { enter() }
             DYSettingsButton()
         }
     }
@@ -298,7 +298,7 @@ struct DYFeedLivePage: View {
         stallTask = Task { @MainActor [weak c] in
             var waited = 0.0
             while waited < 5 {
-                try? await Task.sleep(for: .milliseconds(250))
+                try? await Task.sleep(nanoseconds: 250 * 1_000_000)
                 waited += 0.25
                 guard !Task.isCancelled, let c, started, isCurrent, warm == nil, c === player,
                       c.videoSize.width <= 0 else { return }
@@ -331,7 +331,7 @@ struct DYFeedLivePage: View {
                 let ms = Int((CACurrentMediaTime() - t0) * 1000)
                 if line != last { DYLiveModel.log("DDLIVEAUDIO \(tag) room=\(room.suffix(6)) +\(ms)ms \(line)"); last = line }
                 if firstPlayed == nil, played > 0 { firstPlayed = played }
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(nanoseconds: 100 * 1_000_000)
             }
         }
     }
@@ -363,7 +363,7 @@ struct DYFeedLivePage: View {
                     if a.isMuted { a.isMuted = false }   // 离开时静音过（DYFeedLiveWarm.silenceNow）
                     if a.volume == 0 { a.volume = 100 }
                 }
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(nanoseconds: 100 * 1_000_000)
             }
         }
     }

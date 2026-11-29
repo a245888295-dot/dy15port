@@ -231,10 +231,10 @@ struct DYNativeChatView: View {
                 // 第一次出内容直接跳到底；之后来新消息才动画滚
                 if old == nil { proxy.scrollTo("bottom", anchor: .bottom) }
                 else { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) } }
-                Task { try? await Task.sleep(for: .milliseconds(80)); proxy.scrollTo("bottom", anchor: .bottom) }
+                Task { try? await Task.sleep(nanoseconds: 80 * 1_000_000); proxy.scrollTo("bottom", anchor: .bottom) }
             }
             .task(id: model.conversationID) {
-                try? await Task.sleep(for: .milliseconds(120))
+                try? await Task.sleep(nanoseconds: 120 * 1_000_000)
                 proxy.scrollTo("bottom", anchor: .bottom)
             }
             .onChange(of: bottomInset) { _ in proxy.scrollTo("bottom", anchor: .bottom) }

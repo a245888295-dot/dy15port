@@ -105,18 +105,12 @@ extension View {
     /// iOS 26 以下回退 `.ultraThinMaterial` 圆底（选中态叠一层 22% 的 tint）。
     @ViewBuilder
     func ddGlassCircle(_ tint: Color? = nil) -> some View {
-        if #available(iOS 26.0, *) {
-            if let tint {
-                self.foregroundStyle(.primary)
-            } else {
-                self.foregroundStyle(.primary)
-            }
-        } else {
+        
             self
                 .foregroundStyle(.primary)
                 .background(tint.map { $0.opacity(0.22) } ?? .clear, in: Circle())
                 .background(.ultraThinMaterial, in: Circle())
-        }
+        
     }
 }
 
@@ -124,11 +118,9 @@ extension View {
     /// 竖向液态玻璃胶囊（小红书式右侧栏底板）
     @ViewBuilder
     func ddGlassCapsule() -> some View {
-        if #available(iOS 26.0, *) {
-            self.foregroundStyle(.primary)
-        } else {
+        
             self.foregroundStyle(.primary).background(.ultraThinMaterial, in: Capsule())
-        }
+        
     }
 }
 

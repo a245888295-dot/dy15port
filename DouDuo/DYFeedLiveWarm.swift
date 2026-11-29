@@ -108,7 +108,7 @@ final class DYFeedLiveWarm {
         let task = Task { @MainActor [weak self] in
             while !Task.isCancelled, CACurrentMediaTime() - t0 < 5 {
                 if c.mediaPlayer.hasVideoOut, c.videoSize.width > 0, c.current > 0 { break }
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(nanoseconds: 100 * 1_000_000)
             }
             guard !Task.isCancelled, let self, self.probe?.controller === c else { return }
             let image = c.mediaPlayer.hasVideoOut && c.videoSize.width > 0 ? await Self.snapshot(c) : nil
@@ -196,7 +196,7 @@ final class DYFeedLiveWarm {
         }
         cap?.cancel()
         cap = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(Self.maxWarm))
+            try? await Task.sleep(nanoseconds: UInt64(Self.maxWarm * 1_000_000_000))
             guard !Task.isCancelled else { return }
             self?.release(reason: "cap")
         }

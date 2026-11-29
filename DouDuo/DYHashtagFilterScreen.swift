@@ -97,8 +97,8 @@ struct DYHashtagFilterScreen: View {
             .navigationTitle("按关键词屏蔽视频")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if !embedded {
-                    ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .confirmationAction) {
+                    if !embedded {
                         Button("完成") { dismiss() }
                             .accessibilityIdentifier("douyin.hashtags.done")
                     }

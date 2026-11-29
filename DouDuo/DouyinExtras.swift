@@ -1446,12 +1446,12 @@ struct DYListPlayer: View {
             networkIsOffline = offline
             if offline { showComments = false }
         }
-        .onChange(of: playback.currentID) { new in
+        .onChange(of: playback.currentID) { old, new in
             let old = lastCurrentID
             if new != nil { lastCurrentID = new }
             if new == nil, let old, playback.items.contains(where: { $0.id == old }) {
                 playback.currentID = old
-                return
+                return}
             }
             guard let i = playback.items.firstIndex(where: { $0.id == new }) else { return }
             if offlineLibrary {
@@ -1663,7 +1663,7 @@ final class DYPagedModel: ObservableObject {
 
     /// 下拉刷新：重新拉第一页。拉到了才替换（旧内容先留着，失败也不清空页面）
     func refresh() async {
-        while loading { try? await Task.sleep(for: .milliseconds(100)) }
+        while loading { try? await Task.sleep(nanoseconds: 100 * 1_000_000) }
         loading = true
         defer { loading = false }
         do {
@@ -1744,7 +1744,7 @@ struct DYSearchScreen: View {
         NavigationView {
             searchContent
                 .modifier(DYSearchBackToolbar(onBack: { if let onClose { onClose() } else { dismiss() } }))
-                .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+                
         }
         // 左缘右滑返回；Duo 内屏左右分栏时搜索在右半屏，左缘是分界线，不挂
         .dyEdgeBack(enabled: !edgeIsSplitDivider) { if let onClose { onClose() } else { dismiss() } }
@@ -1756,7 +1756,7 @@ struct DYSearchScreen: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Color.primary.opacity(0.6))
                         .fixedSize().accessibilityHidden(true)
-                    TextField("", text: $state.keyword, prompt: Text("搜索视频").foregroundStyle(Color.primary.opacity(0.45)))
+                    TextField("", text: $state.keyword, prompt: Text("搜索视频").foregroundColor(Color.primary.opacity(0.45)))
                         .foregroundStyle(Color.primary)
                         .focused($focused)
                         .submitLabel(.search)
@@ -1854,7 +1854,7 @@ struct DYSearchScreen: View {
             #if DEBUG
             if ProcessInfo.processInfo.environment["DOUDUO_SEARCH_FIXTURE"] == "1" { return }
             #endif
-            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            do { try await Task.sleep(nanoseconds: 300 * 1_000_000) } catch { return }
             let result = await bridge.suggest(value)
             guard !Task.isCancelled else { return }
             state.suggestions = result
@@ -2061,29 +2061,6 @@ struct FlowTags: View {
     }
 }
 
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = proposal.width ?? 360
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
-        for s in subviews {
-            let sz = s.sizeThatFits(ProposedViewSize(width: min(s.sizeThatFits(.unspecified).width, w), height: nil))
-            if x + sz.width > w, x > 0 { x = 0; y += row + spacing; row = 0 }
-            x += sz.width + spacing; row = max(row, sz.height)
-        }
-        return CGSize(width: w, height: y + row)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
-        for s in subviews {
-            let sz = s.sizeThatFits(ProposedViewSize(width: min(s.sizeThatFits(.unspecified).width, bounds.width), height: nil))
-            if x + sz.width > bounds.maxX, x > bounds.minX { x = bounds.minX; y += row + spacing; row = 0 }
-            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(sz))
-            x += sz.width + spacing; row = max(row, sz.height)
-        }
-    }
-}
-
 // MARK: - 我的
 
 struct DYMineScreen: View {
@@ -2139,15 +2116,19 @@ struct DYMineScreen: View {
                 .modifier(DYSystemTabBar())
                 .navigationTitle(user?.name ?? "我的")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar(embedded ? .hidden : .automatic, for: .navigationBar)
+                
                 .toolbar {
-                    if !embedded && chromeModeRaw != DDChromeMode.duoClassic.rawValue {
-                        ToolbarItem(placement: .navigation) { Button("返回", systemImage: "chevron.backward") { dismiss() } }
+                    // iOS 15 的 ToolbarContentBuilder 不支持 if 包 ToolbarItem，
+                    // 把条件挪到 ToolbarItem 内部（ViewBuilder 的 if 老系统是支持的）。
+                    ToolbarItem(placement: .navigation) {
+                        if !embedded && chromeModeRaw != DDChromeMode.duoClassic.rawValue {
+                            DYSystemImageButton(title: "返回", systemImage: "chevron.backward") { dismiss() }
+                        }
                     }
                     // 嵌在信息页（简洁 / 极简）时「账号」在右侧栏，顶栏不放，免得跟返回键挤在一起
-                    if !embedded {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button("账号", systemImage: "person.2.circle") { showAccounts = true }
+                    ToolbarItem(placement: .primaryAction) {
+                        if !embedded {
+                            DYSystemImageButton(title: "账号", systemImage: "person.2.circle") { showAccounts = true }
                                 .accessibilityIdentifier("douyin.mine.accounts")
                         }
                     }
@@ -2175,7 +2156,7 @@ struct DYMineScreen: View {
         onLogin()   // 外层刷新推荐流
         try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000)
         await loadSelf()
-        if showLoginAfter { try? await Task.sleep(for: .milliseconds(400)); showLogin = true }
+        if showLoginAfter { try? await Task.sleep(nanoseconds: 400 * 1_000_000); showLogin = true }
     }
 
     private func loadSelf() async {
@@ -2279,7 +2260,7 @@ struct DYMineScreen: View {
                             Button("完成") { managing = false; picked = [] }
                                 .font(.caption.weight(.semibold)).accessibilityIdentifier("douyin.mine.batch.done")
                         } else {
-                            Button("管理", systemImage: "checklist") { managing = true; picked = []; manageMsg = nil }
+                            DYSystemImageButton(title: "管理", systemImage: "checklist") { managing = true; picked = []; manageMsg = nil }
                                 .font(.caption).accessibilityIdentifier("douyin.mine.batch")
                         }
                     }
@@ -2304,7 +2285,7 @@ struct DYMineScreen: View {
                     }
                 }
                 .id(collectSub)
-                .scrollContentBackground(.hidden)
+                
             } else if let m = models[kind] {
                 DYMineList(model: m, showsPlayCount: kind.isWorks,
                            removeTitle: kind == .later ? "移出稍后再看" : nil,
@@ -2465,7 +2446,7 @@ struct DYMineScreen: View {
                 Button("取消喜欢", systemImage: "heart.slash", role: .destructive) { confirmBatch = .unlike(ids) }
                     .accessibilityIdentifier("douyin.mine.batch.unlike")
             case .collect:
-                Button("放进收藏夹", systemImage: "folder.badge.plus") { moveTarget = ids }
+                DYSystemImageButton(title: "放进收藏夹", systemImage: "folder.badge.plus") { moveTarget = ids }
                     .accessibilityIdentifier("douyin.mine.batch.move")
                 Button("取消收藏", systemImage: "star.slash", role: .destructive) { confirmBatch = .uncollect(ids) }
                     .accessibilityIdentifier("douyin.mine.batch.uncollect")
@@ -2740,8 +2721,8 @@ struct DYAuthorScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("douyin.author.panel")
         .navigationBarBackButtonHidden()
-        .toolbar(.hidden, for: .tabBar)
-        .toolbar(.visible, for: .navigationBar)
+        
+        
         
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -2801,7 +2782,7 @@ struct DYAuthorScreen: View {
         guard hasMore, let item = try? await bridge.awemeDetail(id), item.author.secUid == sec else { return }
         for page in 2...30 {
             guard hasMore, !Task.isCancelled else { break }
-            while loading { try? await Task.sleep(for: .milliseconds(120)) }
+            while loading { try? await Task.sleep(nanoseconds: 120 * 1_000_000) }
             _ = await loadPosts()
             if posts.contains(where: { $0.id == id }) {
                 recentID = id
@@ -3057,7 +3038,7 @@ struct DYFollowFeed: View {
             let restored = DYFollowFeedSelection.restored(preserved: currentID.wrappedValue, ids: m.items.map(\.id))
             if currentID.wrappedValue != restored { currentID.wrappedValue = restored }
         }
-        .onChange(of: currentID.wrappedValue) { new in
+        .onChangeOfPrevious(currentID.wrappedValue) { old, new in
             if new == nil, let old, m.items.contains(where: { $0.id == old }) { currentID.wrappedValue = old; return }
             guard let i = m.items.firstIndex(where: { $0.id == new }) else { return }
             preloader.update(m.items, current: i)
@@ -3152,8 +3133,7 @@ final class DYPagedModelHolder: ObservableObject {
 
 extension ToolbarContent {
     @ToolbarContentBuilder func dyVerticalPreferred() -> some ToolbarContent {
-        if #available(iOS 27.1, *) { self.axisBehavior(.verticalPreferred) }
-        else { self }
+         self 
     }
 }
 

@@ -474,7 +474,7 @@ enum DYDMDirectOpen {
                     if await settle(result, on: current) {
                         opened = true
                     } else if case .notReady = result, allowed() {
-                        try? await Task.sleep(for: .milliseconds(1500))
+                        try? await Task.sleep(nanoseconds: 1500 * 1_000_000)
                         if allowed(), let again = DYMessageCache.shared.chatModel.web, ObjectIdentifier(again) == marker {
                             let retry = await DYChatOpener.open(row, web: again)
                             opened = await settle(retry, on: again)
@@ -482,7 +482,7 @@ enum DYDMDirectOpen {
                     }
                     break
                 }
-                try? await Task.sleep(for: .milliseconds(50))
+                try? await Task.sleep(nanoseconds: 50 * 1_000_000)
             }
             if !opened {
                 if DYMessageCache.shared.selectedChat?.id == intent.listID { DYMessageCache.shared.selectedChat = nil }

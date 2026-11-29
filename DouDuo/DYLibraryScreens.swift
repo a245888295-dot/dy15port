@@ -117,7 +117,7 @@ struct DYCollectsFoldersScreen: View {
                 content.toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
                     ToolbarItem(placement: .primaryAction) {
-                        Button("新建", systemImage: "plus") { editing = DYFolderEdit(folder: nil) }
+                        DYSystemImageButton(title: "新建", systemImage: "plus") { editing = DYFolderEdit(folder: nil) }
                             .accessibilityIdentifier("douyin.folders.new")
                     }
                 }
@@ -146,7 +146,7 @@ struct DYCollectsFoldersScreen: View {
                             Button("编辑") { editing = DYFolderEdit(folder: f) }.tint(.gray)
                         }
                         .contextMenu {
-                            Button("改名 / 私密", systemImage: "pencil") { editing = DYFolderEdit(folder: f) }
+                            DYSystemImageButton(title: "改名 / 私密", systemImage: "pencil") { editing = DYFolderEdit(folder: f) }
                             Button("删除收藏夹", systemImage: "trash", role: .destructive) { deleting = f }
                         }
                 }
@@ -162,7 +162,7 @@ struct DYCollectsFoldersScreen: View {
                 DYFolderEditor(edit: e) { name, secret in
                     Task { await save(e.folder, name: name, secret: secret) }
                 }
-                .presentationDetents([.height(260)])
+                
             }
             .alert("删除收藏夹「\(deleting?.name ?? "")」？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
                 Button("删除", role: .destructive) { if let f = deleting { Task { await remove(f) } } }
@@ -290,7 +290,7 @@ struct DYCollectsFolderPicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) { Button("新建", systemImage: "plus") { creating = true } }
+                ToolbarItem(placement: .primaryAction) { DYSystemImageButton(title: "新建", systemImage: "plus") { creating = true } }
             }
             .task { if pager.items.isEmpty { await pager.more() } }
             .sheet(isPresented: $creating) {
@@ -301,7 +301,7 @@ struct DYCollectsFolderPicker: View {
                         } else { error = "没建成收藏夹" }
                     }
                 }
-                .presentationDetents([.height(260)])
+                
             }
         }
     }
@@ -534,7 +534,7 @@ struct DYPagedVideoScreen: View {
                    onRefresh: { await model.refresh() })
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("返回", systemImage: "chevron.backward") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { DYSystemImageButton(title: "返回", systemImage: "chevron.backward") { dismiss() } } }
                 .background(Color.ddBackground.ignoresSafeArea())
         }
         .task { if model.items.isEmpty { await model.loadMore() } }
@@ -663,7 +663,7 @@ struct DYCollectPromptHost: ViewModifier {
                         done = msg
                         Task { try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000); done = nil }
                     }
-                    .presentationDetents([.medium, .large])
+                    
                 }
             }
     }

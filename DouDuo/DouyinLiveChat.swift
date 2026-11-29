@@ -474,7 +474,7 @@ struct DYLiveChatOverlay: View {
     }
 
     private func name(_ m: DYLiveIMEvent) -> Text {
-        m.user.isEmpty ? Text("") : Text(m.user + (m.kind == .chat || m.kind == .emoji ? "：" : " ")).foregroundStyle(Self.nameColor)
+        m.user.isEmpty ? Text("") : Text(m.user + (m.kind == .chat || m.kind == .emoji ? "：" : " ")).foregroundColor(Self.nameColor)
     }
 
     /// 昵称前的徽章（等级 / 粉丝团 / 管理），官方下发的图片，按宽高比排成 16pt 高
@@ -495,7 +495,7 @@ struct DYLiveChatOverlay: View {
         case .gift:
             HStack(spacing: 4) {
                 badges(m)
-                (name(m) + Text(m.text).foregroundStyle(Self.giftColor))
+                (name(m) + Text(m.text).foregroundColor(Self.giftColor))
                     .font(.system(size: 15)).lineLimit(1)
                 if let s = m.image, let url = URL(string: s) {
                     CachedAsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
@@ -503,7 +503,7 @@ struct DYLiveChatOverlay: View {
                 }
                 if m.count > 1 {
                     Text("×\(m.count)").font(.system(size: 15, weight: .heavy).italic()).foregroundStyle(Self.giftColor)
-                        .contentTransition(.numericText())
+                        
                 }
             }
         case .emoji:

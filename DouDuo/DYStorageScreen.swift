@@ -53,14 +53,14 @@ struct DYStorageScreen: View {
             }
 
             if scanFailed {
-                Button("统计失败，重试", systemImage: "arrow.clockwise") {
+                DYSystemImageButton(title: "统计失败，重试", systemImage: "arrow.clockwise") {
                     Task { await refresh() }
                 }
                 .disabled(scanning || clearing)
             }
         }
-        .scrollContentBackground(.hidden)
-        .scrollEdgeEffectHidden(true, for: .bottom)
+        
+        
         .background(Color.ddBackground)
         .safeAreaInset(edge: .bottom, spacing: 0) { cleanupBar }
         .navigationTitle("储存空间")

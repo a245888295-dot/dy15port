@@ -178,7 +178,7 @@ extension DYCommentStage {
         padTimer = Task { @MainActor in
             var lastReason = ""
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(nanoseconds: 500 * 1_000_000)
                 if Task.isCancelled { return }
                 let idle = Date().timeIntervalSince(max(armed, lastTouch))
                 let reason = keyboardUp ? "键盘弹着" : DYTouchpadHold.shared.composing ? "正在回复" : idle < Self.padDelay ? "" : "ok"

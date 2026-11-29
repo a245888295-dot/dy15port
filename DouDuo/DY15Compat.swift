@@ -116,3 +116,154 @@ struct DYUnevenRoundedRectangle: Shape {
         return p
     }
 }
+
+// MARK: - 带旧值的 onChange（iOS 15 的 onChange 只给新值）
+
+extension View {
+    /// 等价于 iOS 17 的 `.onChange(of:) { old, new in }`。
+    /// 用 @State 自己记住上一次的值，语义一致（组件首次出现时 old == new）。
+    func onChangeOfPrevious<T: Equatable>(_ value: T,
+                                          perform action: @escaping (T, T) -> Void) -> some View {
+        modifier(DYPreviousChange<T>(value: value, action: action))
+    }
+}
+
+struct DYPreviousChange<T: Equatable>: ViewModifier {
+    let value: T
+    let action: (T, T) -> Void
+    @State private var previous: T?
+    @State private var seeded = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                if !seeded { previous = value; seeded = true }
+            }
+            .onChange(of: value) { newValue in
+                let old = previous ?? newValue
+                previous = newValue
+                action(old, newValue)
+            }
+    }
+}
+
+// MARK: - 空状态（iOS 17 的 ContentUnavailableView）
+
+struct DYContentUnavailableView: View {
+    let title: String
+    let systemImage: String
+    let detail: String?
+
+    init(_ title: String, systemImage: String, description: String? = nil) {
+        self.title = title
+        self.systemImage = systemImage
+        self.detail = description
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 42, weight: .light))
+                .foregroundColor(.secondary)
+            Text(title)
+                .font(.headline)
+            if let detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - 流式标签布局（iOS 16 的 Layout 协议在 iOS 15 没有）
+
+/// 原实现基于 `Layout` 协议（iOS 16）。这里退化为自适应网格：
+/// 标签会按列等宽排布，视觉上比真正流式略规整，但不影响点击与命中。
+struct FlowLayout<Content: View>: View {
+    var spacing: CGFloat = 8
+    var minItemWidth: CGFloat = 64
+    let content: Content
+
+    init(spacing: CGFloat = 8, minItemWidth: CGFloat = 64, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.minItemWidth = minItemWidth
+        self.content = content()
+    }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minItemWidth), spacing: spacing, alignment: .leading)],
+                  alignment: .leading,
+                  spacing: spacing) {
+            content
+        }
+    }
+}
+
+// MARK: - 相册选图（iOS 16 的 PhotosPicker）
+
+struct DYPhotoPicker<Label: View>: View {
+    let onPick: (UIImage) -> Void
+    let label: Label
+    @State private var showing = false
+
+    init(onPick: @escaping (UIImage) -> Void, @ViewBuilder label: () -> Label) {
+        self.onPick = onPick
+        self.label = label()
+    }
+
+    var body: some View {
+        Button { showing = true } label: { label }
+            .sheet(isPresented: $showing) {
+                DYImagePickerSheet(onPick: onPick, isPresented: $showing)
+            }
+    }
+}
+
+private struct DYImagePickerSheet: UIViewControllerRepresentable {
+    let onPick: (UIImage) -> Void
+    @Binding var isPresented: Bool
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .photoLibrary
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: DYImagePickerSheet
+        init(_ parent: DYImagePickerSheet) { self.parent = parent }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            if let image = info[.originalImage] as? UIImage { parent.onPick(image) }
+            parent.isPresented = false
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            parent.isPresented = false
+        }
+    }
+}
+
+// MARK: - 带系统图标的文字按钮（iOS 17 的 Button(_:systemImage:action:)）
+
+struct DYSystemImageButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+        }
+    }
+}

@@ -48,7 +48,7 @@ struct DYAppLoginScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭", systemImage: "xmark") { dismiss() }.accessibilityIdentifier("douyin.login.close")
+                    DYSystemImageButton(title: "关闭", systemImage: "xmark") { dismiss() }.accessibilityIdentifier("douyin.login.close")
                 }
                 if page.needsWeb {
                     ToolbarItem(placement: .confirmationAction) {
@@ -182,7 +182,7 @@ struct DYAppLoginScreen: View {
                 Text("拿另一台已登录抖音的手机 → 打开抖音 App → 左上角「扫一扫」→ 对准这块屏幕上的二维码 → 在那台手机上确认登录")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .accessibilityIdentifier("douyin.login.qr.hint")
-                Button("刷新二维码", systemImage: "arrow.clockwise") { page.showQR(refresh: true) }
+                DYSystemImageButton(title: "刷新二维码", systemImage: "arrow.clockwise") { page.showQR(refresh: true) }
                     .buttonStyle(.bordered)
             } else {
                 ProgressView("正在取二维码…").frame(height: 240)
@@ -199,7 +199,7 @@ struct DYAppLoginScreen: View {
                 Label("登录成功", systemImage: "checkmark.circle.fill").font(.headline)
             case .failed(let why):
                 Text(why).font(.footnote).foregroundStyle(theme.status.danger.color(for: scheme))
-                Button("重试", systemImage: "arrow.clockwise") { Task { await nativeLogin.start() } }
+                DYSystemImageButton(title: "重试", systemImage: "arrow.clockwise") { Task { await nativeLogin.start() } }
                     .buttonStyle(.bordered)
             case .idle:
                 ProgressView("正在准备…").frame(height: 240)

@@ -634,7 +634,7 @@ struct FCFeedbackScreen: View {
             }
             .listRowBackground(FCFeedbackApp.surface)
         }
-        .scrollContentBackground(.hidden)
+        
         
         .disabled(sending)
         // 提交固定在底部：表单往下滚时导航栏会收起，放右上角会找不到
@@ -714,7 +714,7 @@ struct FCTextBox: View {
             TextEditor(text: $text)
                 .focused(focused)
                 .frame(minHeight: 130)
-                .scrollContentBackground(.hidden)
+                
                 .foregroundStyle(FCFeedbackApp.textPrimary)
                 .accessibilityIdentifier("fc.feedback.text")
                 .onChange(of: text) { v in if v.count > 2000 { text = String(v.prefix(2000)) } }
@@ -801,7 +801,7 @@ struct FCMyFeedbackScreen: View {
                 .listRowBackground(FCFeedbackApp.surface)
             }
         }
-        .scrollContentBackground(.hidden)
+        
         .background(FCFeedbackApp.background)
         .navigationTitle("我的反馈")
         .navigationBarTitleDisplayMode(.inline)
@@ -971,7 +971,7 @@ private struct FCFeedbackDetail: View {
                 .listRowBackground(FCFeedbackApp.surface)
             }
         }
-        .scrollContentBackground(.hidden)
+        
         .background(FCFeedbackApp.background)
         .navigationTitle("反馈详情")
         .navigationBarTitleDisplayMode(.inline)
@@ -1021,7 +1021,7 @@ private struct FCSupplementScreen: View {
             Section { FCLogRow(on: $attachLog, bytes: FCFeedbackApp.logSize) }
                 .listRowBackground(FCFeedbackApp.surface)
         }
-        .scrollContentBackground(.hidden)
+        
         .background(FCFeedbackApp.background)
         .navigationTitle("补充说明")
         .navigationBarTitleDisplayMode(.inline)

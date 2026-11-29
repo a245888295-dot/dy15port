@@ -24,7 +24,7 @@ struct DYVideoOptionsPanel: View {
                 Text("视频设置").font(.subheadline.weight(.semibold))
                 HStack {
                     Spacer()
-                    Button("关闭设置", systemImage: "xmark") { dismiss() }
+                    DYSystemImageButton(title: "关闭设置", systemImage: "xmark") { dismiss() }
                         .labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(Rectangle())
                         .accessibilityIdentifier("douyin.options.close")
                 }
@@ -81,7 +81,7 @@ struct DYVideoOptionsPanel: View {
                         .padding(16)
                         if let onSendDanmaku {
                             Divider().padding(.leading, 16)
-                            Button("发弹幕", systemImage: "text.bubble") {
+                            DYSystemImageButton(title: "发弹幕", systemImage: "text.bubble") {
                                 dismiss()
                                 onSendDanmaku()
                             }
@@ -91,7 +91,7 @@ struct DYVideoOptionsPanel: View {
                         }
                         if let onWatchLater {
                             Divider().padding(.leading, 16)
-                            Button("稍后再看", systemImage: "clock") {
+                            DYSystemImageButton(title: "稍后再看", systemImage: "clock") {
                                 dismiss()
                                 onWatchLater()
                             }

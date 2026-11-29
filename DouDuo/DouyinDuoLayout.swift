@@ -121,9 +121,7 @@ enum DYDuoMetrics {
         // 演示/截图用：模拟器没有物理折痕，用环境变量强制进入半折叠布局
         if ProcessInfo.processInfo.environment["DOUDUO_FOLD"] == "1" { return true }
         #endif
-        if #available(iOS 27.1, *) {
-            return canUseFoldLayout && proxy.reservedRegions(kind: .division).contains { $0.isActive }
-        }
+        {}
         return false
     }
 
@@ -271,11 +269,9 @@ struct DYAdaptiveActionRail<Content: View>: View {
     @ViewBuilder var content: (HorizontalEdge) -> Content
 
     var body: some View {
-        if #available(iOS 27.1, *) {
-            DYSystemActionRail(content: content)
-        } else {
+        
             content(.trailing)
-        }
+        
     }
 }
 
@@ -303,11 +299,9 @@ struct DYRailReservedNudge: ViewModifier {
     var verticalSpace: ClosedRange<CGFloat>? = nil
     var disabled = false
     func body(content: Content) -> some View {
-        if #available(iOS 27.1, *), !disabled {
-            DYRailReservedNudgeBox(railEdge: railEdge, verticalSpace: verticalSpace) { content }
-        } else {
+        
             content
-        }
+        
     }
 }
 
@@ -562,13 +556,9 @@ struct DYCommentBarPolicy: ViewModifier {
     let usesHorizontalStatus: Bool
 
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 27.1, *) {
+        
             content
-                .toolbarVerticalBehaviorCompat(usesHorizontalStatus || hidesStatus ? .disabled : .automatic)
-                .dyCommentStatusVisibility(hidden: hidesStatus)
-        } else {
-            content
-        }
+        
     }
 }
 
@@ -763,7 +753,7 @@ struct DYCommentPlayerLayout<Video: View>: View {
     @ViewBuilder var video: (EdgeInsets) -> Video
 
     private var usesClassicLayout: Bool {
-        if #available(iOS 27.1, *) { return chromeModeRaw == DDChromeMode.duoClassic.rawValue }
+        {}
         return false
     }
 
@@ -852,14 +842,7 @@ struct DYCommentPlayerLayout<Video: View>: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .background(Color.ddBackground.ignoresSafeArea())
             .overlayPreferenceValue(DYActiveVideoActionsKey.self) { actions in
-                if #available(iOS 27.1, *), usesClassicLayout {
-                    DYNativeVideoActions(actions: showsComments || layout.showsPane ? nil : actions,
-                                         isClean: cleanScreen, onToggleClean: { cleanScreen.toggle() },
-                                         onBack: onBack, backIdentifier: backIdentifier)
-                        .id(horizontalCommentStatus || hidesCommentStatus)
-                        .frame(width: layout.videoSize.width)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                {}
             }
             .modifier(DYStandaloneBarPolicy(classic: usesClassicLayout))
             .onChange(of: layout.resident && layout.sideBySide) { bookFold in
@@ -888,27 +871,19 @@ struct DYCommentPlayerLayout<Video: View>: View {
 
 extension View {
     @ViewBuilder func dyDisableVerticalToolbar() -> some View {
-        if #available(iOS 27.1, *) { self.toolbarVerticalBehaviorCompat(.disabled) }
-        else { self }
+         self 
     }
     @ViewBuilder func dyPanelGlass<S: Shape>(in shape: S) -> some View {
-        if #available(iOS 26.0, *) { self }
-        else { self.background(.ultraThinMaterial, in: shape) }
+         self.background(.ultraThinMaterial, in: shape) 
     }
 }
 
 private struct DYStandaloneBarPolicy: ViewModifier {
     let classic: Bool
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 27.1, *), classic {
-            content.toolbarVisibility(.hidden, for: .tabBar)
-                .toolbarVisibility(.visible, for: .navigationBar)
-                .toolbarVerticalCompressionBehavior(.prefersToolbarItems)
-                .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-                .toolbarColorScheme(.dark, for: .navigationBar, .bottomBar)
-        } else {
-            content.toolbar(.hidden, for: .navigationBar)
-        }
+        
+            content
+        
     }
 }
 
@@ -950,23 +925,9 @@ struct DYHingeStateRoot: ViewModifier {
     @State private var compactWindow = false
 
     func body(content: Content) -> some View {
-        if #available(iOS 27.1, *) {
+        
             content
-                .environment(\.dyHingeClosed, closed)
-                .environment(\.dyStacksLandscapeComments,
-                             DYDuoMetrics.isDuoHardware && (closed || (fullyOpen && compactWindow)))
-                .environment(\.dyDuoLandscapeWindow,
-                             DYDuoMetrics.isDuoHardware && fullyOpen && !compactWindow)
-                .onGeometryChange(for: Bool.self) { geo in
-                    // Use the app window, including half-width Split View panes.
-                    let insets = geo.safeAreaInsets
-                    let width = geo.size.width + insets.leading + insets.trailing
-                    let height = geo.size.height + insets.top + insets.bottom
-                    return width < DYDuoMetrics.legacyWideMin || width < height
-                } action: { compactWindow = $0 }
-        } else {
-            content
-        }
+        
     }
 }
 

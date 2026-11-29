@@ -16,9 +16,9 @@ struct DYForwardCompose: View {
                 .font(.subheadline.weight(.medium))
                 .lineLimit(2)
             HStack(alignment: .top, spacing: 16) {
-                TextField("捎句话", text: $note, axis: .vertical)
+                TextField("捎句话", text: $note)
                     .font(.body)
-                    .lineLimit(3...5)
+                    .lineLimit(5)
                     .focused($focused)
                     .disabled(sending)
                     .accessibilityIdentifier("douyin.forward.note")

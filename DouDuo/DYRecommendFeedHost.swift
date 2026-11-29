@@ -92,7 +92,7 @@ extension DYRecommendFeedHost {
         saveSession()
         guard initialized else { return }
         while feed.loading {
-            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            do { try await Task.sleep(nanoseconds: 100 * 1_000_000) } catch { return }
         }
         guard !Task.isCancelled else { return }
         if feed.items.isEmpty { await feed.loadMore(bridge) }
@@ -561,7 +561,7 @@ struct DYOfflineLibraryScreen: View {
             } else {
                 Group {
                     if initialized {
-                        ContentUnavailableView("暂无可播放的离线视频", systemImage: "airplane")
+                        DYContentUnavailableView("暂无可播放的离线视频", systemImage: "airplane")
                     } else {
                         ProgressView()
                     }
@@ -569,7 +569,7 @@ struct DYOfflineLibraryScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { Color.black.ignoresSafeArea() }
                 .overlay(alignment: .topLeading) {
-                    Button("关闭离线视频", systemImage: "xmark") { dismiss() }
+                    DYSystemImageButton(title: "关闭离线视频", systemImage: "xmark") { dismiss() }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.plain)
                         .frame(width: 44, height: 44)

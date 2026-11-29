@@ -333,7 +333,7 @@ final class DouyinBridge: NSObject, ObservableObject, WKNavigationDelegate {
                 signReady = false
                 signStartedAt = Date()
                 UserDefaults.standard.set(d, forKey: Self.signSecsKey)
-                Task { @MainActor in try? await Task.sleep(for: .seconds(d)); self.signReady = true; DYLiveModel.log("DDSIGN ready fixture") }
+                Task { @MainActor in try? await Task.sleep(nanoseconds: UInt64(d * 1_000_000_000)); self.signReady = true; DYLiveModel.log("DDSIGN ready fixture") }
             } else {
                 signReady = true
             }
@@ -1959,7 +1959,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
         }
         // 简洁/极简模式的 ignoresSafeArea 已在 layoutRoot 上，这里不重复加，避免影响侧边栏的安全区测量。
         .modifier(DDClassicTopInset(active: !railMode))
-        .coordinateSpace(.named("douduo.feed"))
+        .coordinateSpace(name: "douduo.feed")
         .environment(\.dyCommentsOpen, commentsOpen)
         // 外屏叠放评论时状态栏让位（与经典首页同口径）
         .modifier(DYCommentBarPolicy(hidesStatus: hidesCommentStatus,
@@ -2012,7 +2012,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                         }
                         // 交替：短停（模拟刷走）/ 长停（模拟看完一部分）
                         let wait = n % 4 == 3 ? dwell * 4 : dwell
-                        try? await Task.sleep(for: .seconds(wait))
+                        try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
                         advance(from: id, to: feed.items[i + 1].id)
                     }
                     DYLiveModel.log("DDAUTOSWIPE done n=\(count)")
@@ -2023,10 +2023,10 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                 Task { @MainActor in
                     var waited = 0
                     while live.rooms.isEmpty, waited < 24 {
-                        try? await Task.sleep(for: .milliseconds(500))
+                        try? await Task.sleep(nanoseconds: 500 * 1_000_000)
                         waited += 1
                     }
-                    try? await Task.sleep(for: .milliseconds(800))
+                    try? await Task.sleep(nanoseconds: 800 * 1_000_000)
                     if !live.entered, !live.rooms.isEmpty { live.enterRoom() }
                 }
             }
@@ -2106,7 +2106,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
             feed.items[index].aiDeclaration = detail.aiDeclaration
             saveSession()
         }
-        .onChange(of: currentID) { new in
+        .onChangeOfPrevious(currentID) { old, new in
             // ⚠️ 宽屏（Duo 内屏）首次布局时 ScrollView 会把 scrollPosition 回写成 nil → 没有「当前条」→ 全部不播、上滑也不认。
             // 列表非空时把 nil 顶回上一个；刷新 / 重载会先清空列表再置 nil，不受影响。
             if new == nil, let old, feed.items.contains(where: { $0.id == old }) { currentID = old; return }
@@ -2153,7 +2153,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
             if DDPlayback.shared.appIsActive { saveSession() }
         }
-        .onChange(of: feed.items.map(\.id)) { _, _ in feedGrew() }
+        .onChange(of: feed.items.map(\.id)) { _ in feedGrew() }
         .onReceive(DYOfflineDownloads.shared.$isOffline.removeDuplicates()) { offline in
             Task { await updateOfflineFeed(offline) }
         }
@@ -2240,7 +2240,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                 DYMessageOpenProbe.tapped()
                 DDPlayback.shared.pauseAll(reason: .cover)   // 立即停声，不等视频页退场
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(350))   // 弹出动画走完再让视频页退场
+                    try? await Task.sleep(nanoseconds: 350 * 1_000_000)   // 弹出动画走完再让视频页退场
                     if showMessages { messagesCovering = true }
                 }
             } else {
@@ -2412,7 +2412,7 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
             NavigationView {
                 DYAuthorScreen(bridge: bridge, author: a, onWeb: { u in web = DYWebTarget(url: u) })
             }
-                .presentationDetents([.medium, .large])
+                
                 
         }
 
@@ -2422,12 +2422,9 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
     /// 顶栏：只留「关注 / 推荐 / 直播」三个纯文字页签，不用胶囊，与状态栏时间/信号同一行。
     /// 自适应仅收紧间距；消息与头像入口始终保留最小触摸区。
     private var topBar: some View {
-        ViewThatFits(in: .horizontal) {
-            topBarRow(spacing: topNudge > 0 ? 5 : 14, hPad: 16)
-            topBarRow(spacing: 0, hPad: 10)
-            topBarRow(spacing: 0, hPad: 8)
-            topBarRow(spacing: 0, hPad: 5)
-        }
+        // iOS 16 的 ViewThatFits 在 iOS 15 没有：直接取中间档间距，
+        // iPhone 竖屏下与原来的第二候选一致，不会挤到换行。
+        topBarRow(spacing: topNudge > 0 ? 3 : 10, hPad: 10)
         .themeShadow(.mediaLabel)
         .frame(maxWidth: .infinity, alignment: .center)
         // 整行可点区域随内容高度撑开，避免点在文字上方的极窄条带时落空
@@ -2593,9 +2590,9 @@ struct DYUpstreamFeedScreen: DYRecommendFeedHost {
                 withAnimation(.easeInOut(duration: 0.2)) { live.fillScreen.toggle() }
             },
         ], tint: fg, moreID: "douyin.live.rail.more") {
-            Button("搜索", systemImage: "magnifyingglass") { openSearch() }
+            DYSystemImageButton(title: "搜索", systemImage: "magnifyingglass") { openSearch() }
             Toggle("静音", systemImage: "speaker.slash", isOn: $live.muted)
-            Button("重新连接", systemImage: "arrow.clockwise") { live.retry() }
+            DYSystemImageButton(title: "重新连接", systemImage: "arrow.clockwise") { live.retry() }
             DYSettingsButton()
         }
     }
@@ -2935,7 +2932,7 @@ enum DDChromeMode: String, CaseIterable, Identifiable {
     }
     var usesRail: Bool { self == .rail || self == .minimal }
     static var availableCases: [Self] {
-        if #available(iOS 27.1, *) { return allCases }
+        {}
         return [.classic, .rail, .minimal]
     }
     var hidesInfo: Bool { self == .minimal }
@@ -3081,20 +3078,13 @@ struct DYVideoPage: View {
 
     var body: some View {
         Group {
-            if #available(iOS 27.1, *), chromeModeRaw == DDChromeMode.duoClassic.rawValue {
-                DYClassicVideoPage(item: item, isCurrent: isCurrent && !searchCoversVideo && !filterPresented, insets: insets, resume: resume,
-                    liked: liked, collected: collected, onLike: onLike, onCollect: onCollect,
-                    onDoubleTap: onDoubleTap, onComments: onComments, onAuthor: onAuthor,
-                    onSavePosition: onSavePosition, preloader: preloader, bridge: bridge, onToast: onToast,
-                    onDislike: onDislike, onEnded: onEnded, onShowFollowing: onShowFollowing, onNavigateLeft: onNavigateLeft,
-                    onChannelDrag: onChannelDrag, onChannelDragEnd: onChannelDragEnd)
-            } else {
+            
                 DYUpstreamVideoPage(item: item, isCurrent: isCurrent && !searchCoversVideo && !filterPresented, insets: insets, resume: resume,
                     liked: liked, collected: collected, onLike: onLike, onCollect: onCollect,
                     onDoubleTap: onDoubleTap, onComments: onComments, onSearch: onSearch, onAuthor: onAuthor,
                     onSavePosition: onSavePosition, preloader: preloader, bridge: bridge, onToast: onToast,
                     onDislike: onDislike, moreExtras: moreExtras, onEnded: onEnded, onBack: onBack ?? standaloneBack)
-            }
+            
         }
         .modifier(DYForwardFeedbackPresentation(bottomInset: insets.bottom, isCurrent: isCurrent))
     }
@@ -3114,11 +3104,9 @@ struct DouyinFeedScreen: View {
     @StateObject private var shared = DYFeedShared()
     var body: some View {
         Group {
-            if #available(iOS 27.1, *), chromeModeRaw == DDChromeMode.duoClassic.rawValue {
-                DYClassicFeedScreen(bridge: shared.bridge, feed: shared.feed)
-            } else {
+            
                 DYUpstreamFeedScreen(bridge: shared.bridge, feed: shared.feed)
-            }
+            
         }
         .modifier(DYHashtagFilterPresentation())
         // 剪贴板里有抖音视频链接：回到 App 直接打开播放
@@ -3339,7 +3327,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
                 Task { @MainActor in
                     try? await Task.sleep(nanoseconds: UInt64(6) * 1_000_000_000)
                     for _ in 0..<count {
-                        try? await Task.sleep(for: .seconds(dwell))
+                        try? await Task.sleep(nanoseconds: UInt64(dwell * 1_000_000_000))
                         guard let id = currentID, let i = feed.items.firstIndex(where: { $0.id == id }), i + 1 < feed.items.count else { continue }
                         advance(from: id, to: feed.items[i + 1].id)
                     }
@@ -3359,10 +3347,10 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
                 Task { @MainActor in
                     var waited = 0
                     while live.rooms.isEmpty, waited < 24 {
-                        try? await Task.sleep(for: .milliseconds(500))
+                        try? await Task.sleep(nanoseconds: 500 * 1_000_000)
                         waited += 1
                     }
-                    try? await Task.sleep(for: .milliseconds(800))
+                    try? await Task.sleep(nanoseconds: 800 * 1_000_000)
                     if !live.entered, !live.rooms.isEmpty { live.enterRoom() }
                 }
             }
@@ -3441,7 +3429,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
             feed.items[index].aiDeclaration = detail.aiDeclaration
             saveSession()
         }
-        .onChange(of: currentID) { new in
+        .onChange(of: currentID) { old, new in
             // ⚠️ 宽屏（Duo 内屏）首次布局时 ScrollView 会把 scrollPosition 回写成 nil → 没有「当前条」→ 全部不播、上滑也不认。
             // 列表非空时把 nil 顶回上一个；刷新 / 重载会先清空列表再置 nil，不受影响。
             if new == nil, let old, feed.items.contains(where: { $0.id == old }) { currentID = old; return }
@@ -3564,7 +3552,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
                         .background { DYHomeReselectionGuard(onDoubleTap: { tapChannel(.recommend) }).allowsHitTesting(false) }
                         .ignoresSafeArea(.container, edges: presentsLandscapeComments ? [.top, .horizontal]
                                          : hidesCommentStatus ? .horizontal : [])
-                        .coordinateSpace(.named("douduo.feed"))
+                        .coordinateSpace(name: "douduo.feed")
                         .environment(\.duoSystemBars, true)
                         .environment(\.duoInlineVideoNavigation, sidePanelOpen || hidesCommentStatus)
                         .environment(\.duoVisibleVideo, $visibleVideo)
@@ -3572,11 +3560,11 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
                         .environment(\.dyClassicBottomBar, hidesVideoChrome || cleanScreen ? 0 : DYClassicBottomBarHeight)
                         // Non-folding devices use the custom header. An empty native
                         // navigation bar would intercept its taps and cover Search.
-                        .toolbarVisibility(liveRoomOpen || !DYDuoMetrics.isDuoHardware ? .hidden : .visible, for: .navigationBar)
-                        .toolbarBackgroundVisibility(.hidden, for: .navigationBar, .bottomBar)
-                        .toolbarColorScheme(.dark, for: .navigationBar, .bottomBar)
-                        .toolbarMinimizationBehavior(.never, for: .navigationBar)
-                        .scrollEdgeEffectHidden(true, for: .all)
+                        
+                        
+                        
+                        
+                        
                         // Hide the underlying native selector for compact
                         // sheets too, so dismissing comments does not restore
                         // a previously expanded tab picker over the video rail.
@@ -3606,7 +3594,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
         // Only the tab selector inherits this accent. Every tab restores the
         // existing default tint; explicitly styled buttons keep their colors.
         .tint(theme.accent.color(for: scheme))
-        .toolbarColorScheme(mainTab == .home ? .dark : nil, for: .tabBar)
+        
         // The tab container owns the system status bar when the toolbar axis changes.
         .dyCommentStatusVisibility(hidden: mainTab == .home && hidesCommentStatus)
         .onChange(of: mainTab) { selected in
@@ -3770,7 +3758,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
         withAnimation(.easeOut(duration: duration)) { channelFraction = forward ? -1 : 1 }
         let wait = UInt64(duration * 1000) + 30
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(wait))
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000))
             finishChannel(at: dest)
         }
     }
@@ -3780,7 +3768,7 @@ struct DYClassicFeedScreen: DYRecommendFeedHost {
         channelSettling = true
         withAnimation(.easeOut(duration: 0.22)) { channelFraction = 0 }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(230))
+            try? await Task.sleep(nanoseconds: 230 * 1_000_000)
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) {
@@ -4186,7 +4174,7 @@ struct DYUpstreamVideoPage: View {
                                     boost: boost)
                     .environment(\.duoCleanScreen, immersed)
             } else if usesOfflineFile {
-                ContentUnavailableView("这个离线视频已移除", systemImage: "airplane")
+                DYContentUnavailableView("这个离线视频已移除", systemImage: "airplane")
             } else {
                 // 图集也要有背景音乐（原来只翻图、没声音）
                 DYImageGallery(images: item.images,
@@ -4434,7 +4422,7 @@ struct DYUpstreamVideoPage: View {
         Menu {
             ControlGroup {
                 if offlinePlayback?.onlineActionsAllowed == false {
-                    Button("复制链接", systemImage: "link") {
+                    DYSystemImageButton(title: "复制链接", systemImage: "link") {
                         DYCopyVideoLink.copy(item)
                         onToast?("链接已复制")
                     }
@@ -4442,7 +4430,7 @@ struct DYUpstreamVideoPage: View {
                     DYForwardMenu(item: item, bridge: bridge, foreground: fg)
                 }
                 if let onDislike {
-                    Button("不感兴趣", systemImage: "hand.thumbsdown") { onDislike() }
+                    DYSystemImageButton(title: "不感兴趣", systemImage: "hand.thumbsdown") { onDislike() }
                         .accessibilityIdentifier("douyin.dislike")
                 }
                 Button {
@@ -4479,18 +4467,18 @@ struct DYUpstreamVideoPage: View {
                     .accessibilityIdentifier("douyin.quick.autonext")
             }
             if bridge != nil {
-                Button("稍后再看", systemImage: "clock") { addWatchLater() }
+                DYSystemImageButton(title: "稍后再看", systemImage: "clock") { addWatchLater() }
                     .accessibilityIdentifier("douyin.watchlater.add")
             }
             if onBack == nil {
-                Button("沉浸模式", systemImage: "arrow.up.left.and.arrow.down.right") {
+                DYSystemImageButton(title: "沉浸模式", systemImage: "arrow.up.left.and.arrow.down.right") {
                     withAnimation(.easeOut(duration: 0.2)) { immersive.on = true }
                 }
                 .accessibilityIdentifier("douyin.immersive")
             }
 
             if item.images.isEmpty, bridge != nil {
-                Button("发弹幕", systemImage: "text.bubble") {
+                DYSystemImageButton(title: "发弹幕", systemImage: "text.bubble") {
                     dm.showInput = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { danmakuFocused = true }
                 }
@@ -4676,7 +4664,7 @@ struct DYClassicVideoPage: View {
                     .environment(\.duoContentInsets, contentInsets)
                     .environment(\.dyUsesClassicVideoLayout, true)
             } else if usesOfflineFile {
-                ContentUnavailableView("这个离线视频已移除", systemImage: "airplane")
+                DYContentUnavailableView("这个离线视频已移除", systemImage: "airplane")
             } else {
                 // 图集也要有背景音乐（原来只翻图、没声音）
                 DYImageGallery(images: item.images,
@@ -5032,7 +5020,7 @@ struct DYCommentPanel: View {
     @AppStorage(DDChromeMode.key) private var chromeModeRaw = DDChromeMode.classic.rawValue
     /// 评论面板四种界面统一用经典样式。
     private var usesClassicComments: Bool {
-        if #available(iOS 27.1, *) { return true }
+        {}
         return false
     }
     let bridge: DouyinBridge
@@ -5085,7 +5073,7 @@ struct DYCommentPanel: View {
     /// 评论翻译结果（cid → 译文）
     @State private var translated: [String: String] = [:]
     /// 评论配图：相册里选中的那一项 → 处理好等着发的图 → 已经传上去的结果（发评论失败再点发送时不重传）
-    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var pickedPhoto: UIImage?
     @State private var imageDraft: DYCommentImageDraft?
     @State private var imageUploaded: DYImageXUploadResult?
     @State private var imageLoading = false
@@ -5446,7 +5434,7 @@ struct DYCommentPanel: View {
         for interval in [80, 120, 0] {
             guard !Task.isCancelled else { return }
             withTransaction(tx) { proxy.scrollTo(id, anchor: .top) }
-            if interval > 0 { try? await Task.sleep(for: .milliseconds(interval)) }
+            if interval > 0 { try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000)) }
         }
         DYLiveModel.log("DDCOMMENTMEM scrolled aweme=\(aweme.id.suffix(6)) to=\(id.suffix(6)) top_now=\(topVisibleID?.suffix(6) ?? "-")")
     }
@@ -5538,7 +5526,7 @@ struct DYCommentPanel: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("douyin.comment.at")
-                PhotosPicker(selection: $pickedPhoto, matching: .images, photoLibrary: .shared()) {
+                DYPhotoPicker(onPick: { img in pickedPhoto = img; Task { await loadCommentImage(img) } }) {
                     Image(systemName: "photo").font(.body)
                         .foregroundStyle(imageDraft != nil ? theme.accent.color(for: scheme) : .themeTextSecondary)
                 }
@@ -5546,12 +5534,8 @@ struct DYCommentPanel: View {
                 .disabled(sending)
                 .accessibilityLabel("添加图片")
                 .accessibilityIdentifier("douyin.comment.image")
-                .onChange(of: pickedPhoto) { item in
-                    guard let item else { return }
-                    Task { await loadCommentImage(item) }
-                }
-                TextField(replyTo == nil ? "说点什么…" : "回复 \(replyTo!.name)", text: $draft, axis: .vertical)
-                    .lineLimit(1...4)
+                TextField(replyTo == nil ? "说点什么…" : "回复 \(replyTo!.name)", text: $draft)
+                    .lineLimit(4)
                     .focused($inputFocused)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .frame(minHeight: usesClassicComments ? 44 : nil)
@@ -5733,17 +5717,16 @@ struct DYCommentPanel: View {
         pickedPhoto = nil; imageDraft = nil; imageUploaded = nil
     }
 
-    private func loadCommentImage(_ item: PhotosPickerItem) async {
+    private func loadCommentImage(_ image: UIImage) async {
         imageLoading = true
         defer { imageLoading = false }
         imageUploaded = nil
-        guard let raw = try? await item.loadTransferable(type: Data.self) else {
+        guard let raw = image.jpegData(compressionQuality: 0.9) else {
             imageDraft = nil; pickedPhoto = nil
             sendErr = "没能读取这张图片"
             return
         }
         let prepared = await Task.detached(priority: .userInitiated) { DYCommentImagePrep.prepare(raw) }.value
-        guard pickedPhoto == item else { return }   // 处理期间又换了一张或点了移除
         if let prepared {
             imageDraft = prepared; sendErr = nil
         } else {
@@ -5907,7 +5890,7 @@ struct DYCommentPanel: View {
                     if translated[c.id] != nil { translated[c.id] = nil } else { Task { await translate(c) } }
                 }
                 .accessibilityIdentifier("douyin.comment.translate")
-                Button("复制", systemImage: "doc.on.doc") { UIPasteboard.general.string = c.text }
+                DYSystemImageButton(title: "复制", systemImage: "doc.on.doc") { UIPasteboard.general.string = c.text }
                 if canDelete(c) {
                     Button("删除", systemImage: "trash", role: .destructive) {
                         deletingParent = parent ?? c.parent
@@ -6094,7 +6077,7 @@ struct DYCommentPanel: View {
             inputFocused = true
         }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
+            try? await Task.sleep(nanoseconds: 250 * 1_000_000)
             highlight = target
             try? await Task.sleep(nanoseconds: UInt64(6) * 1_000_000_000)
             withAnimation(.easeOut(duration: 0.8)) { if highlight == target { highlight = nil } }
@@ -6320,7 +6303,7 @@ extension DYFeedModel {
     /// Prepare separately so an empty, failed or cancelled request cannot erase playback.
     /// Callers hold their refresh guard while waiting for existing prefetch work.
     func prepareRefresh(_ bridge: DouyinBridge, excludingCurrentItems: Bool = true) async throws -> DYFeedModel {
-        while excludingCurrentItems, loading { try await Task.sleep(for: .milliseconds(100)) }
+        while excludingCurrentItems, loading { try await Task.sleep(nanoseconds: 100 * 1_000_000) }
         try Task.checkCancellation()
         let previous = Set(items.map(\.id))
         let replacement = DYFeedModel(defaults: defaults)

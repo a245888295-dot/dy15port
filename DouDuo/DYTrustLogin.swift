@@ -46,10 +46,10 @@ enum DYTrustLogin {
             let n = (try? await web.evaluateJavaScript("window.__ddTrustClicked || 0")) as? Int ?? 0
             if n > 0 {
                 // 给网页一点时间把「保存」的请求发完再关页面
-                try? await Task.sleep(for: .milliseconds(1200))
+                try? await Task.sleep(nanoseconds: 1200 * 1_000_000)
                 return n
             }
-            try? await Task.sleep(for: .milliseconds(400))
+            try? await Task.sleep(nanoseconds: 400 * 1_000_000)
         }
         return 0
     }

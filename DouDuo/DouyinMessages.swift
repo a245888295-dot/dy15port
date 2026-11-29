@@ -716,23 +716,13 @@ struct DYMessagesScreen: View {
                             }
                         }
                     }
-                    .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-                    .scrollEdgeEffectHidden(true, for: .all)
+                    
+                    
                     .toolbar {
                         // iOS 27.1+ 简洁/极简：返回 / 分类 / 更多 / 我的 全在自绘右侧栏（messageRail），样式和位置跟视频页右侧栏一致。
                         // 经典模式：系统竖栏本身有 我的/消息/首页 Tab，再画一根栏会叠在同一列 →
                         // 返回、分类、更多改成系统竖栏里的项，由系统跟 Tab 一起排（同视频页经典模式），「我的」用系统 Tab 那个。
-                        if #available(iOS 27.1, *), isClassicChrome {
-                            if navigation.hasDetail {
-                                ToolbarItem(placement: .primaryAction) { detailBackButton }
-                                    .axisBehavior(.verticalPreferred)
-                                    .visibilityPriority(.high)
-                            }
-                            ToolbarItem(placement: .bottomBar) { DYVerticalBarOnly { classicCategoryCapsule } }
-                                .sharedBackgroundVisibility(.hidden)
-                                .axisBehavior(.verticalPreferred)
-                                .visibilityPriority(.high)
-                        }
+                        {}
                         if #unavailable(iOS 27.1) {
                             if !navigation.hasDetail && (chromeModeRaw != DDChromeMode.duoClassic.rawValue || onClose != nil) {
                                 ToolbarItem(placement: .cancellationAction) { rootBackButton }
@@ -813,7 +803,7 @@ struct DYMessagesScreen: View {
                 guard DYNativeChat.enabled, let nativeChat else { return }
                 nativeChat.appendLocal(text)
                 nativeChat.bumpPolling()
-                Task { try? await Task.sleep(for: .milliseconds(600)); await nativeChat.refreshLatest() }
+                Task { try? await Task.sleep(nanoseconds: 600 * 1_000_000); await nativeChat.refreshLatest() }
             }
             composer.onImageSent = { [weak nativeChat] in
                 guard DYNativeChat.enabled, let nativeChat else { return }
@@ -842,7 +832,7 @@ struct DYMessagesScreen: View {
         .task { await loadRoot() }
         .task {
             // 网页聊天页 → App：点分享视频卡片跳原生播放（DouyinWebView 的 ddMsg 通道）
-            if #available(iOS 27.1, *) { DYLiveModel.log("DDMSG layout=resizable") } else { DYLiveModel.log("DDMSG layout=legacy") }
+             DYLiveModel.log("DDMSG layout=legacy") 
             // 聊天里点对方头像/昵称：网页会整页跳 /user/<sec>（网页版主页）→ 拦下改开原生作者主页
             chatModel.onUserLink = { sec in
                 Task { @MainActor in self.openUser(sec: sec) }
@@ -957,51 +947,9 @@ struct DYMessagesScreen: View {
     /// divider authoritative; ArrangementView treats layout ratios as preferences.
     @ContentBuilder
     private var messageContent: some View {
-        if #available(iOS 27.1, *) {
-            // 右侧栏跟视频页一样用 DYAdaptiveActionRail：读系统竖栏那一列的宽度，伸进去居中对齐，
-            // 内容区只让出栏本身占的宽度（不再被安全区 + 栏宽挤两次）。
-            // 横屏时系统竖栏会被放到左边（toolbarVerticalEdge =.leading）
-            if isClassicChrome {
-                messagePanes
-            } else {
-            DYAdaptiveActionRail { systemEdge in
-                GeometryReader { safe in
-                    // 全屏时一律放右边。分屏且系统竖栏在左（DouDuo 在左半屏）时跟视频页一样进左边那一列
-                    // 否则左边那一列空着成黑边、侧栏挤在中间
-                    let edge: HorizontalEdge = systemEdge == .leading && DYWindowSplit.isSplit ? .leading : .trailing
-                    // 系统竖栏和侧栏同一边时，栏居中到那一列；不同边时离边 12
-                    let column = systemEdge == edge ? (edge == .leading ? safe.safeAreaInsets.leading : safe.safeAreaInsets.trailing) : 0
-                    // 跟视频页同一公式：有系统竖栏时栏居中在那一列（+光学微调）；没有时离边 12
-                    let outer = column > 0 ? max(0, (column - Self.railWidth) / 2 + theme.media.expandedRailOpticalInset) : 12
-                    // 内容区右侧要让出：栏宽 + 栏外留白 − 系统竖栏本身（那一列内容区本来就不占）
-                    let reserve = max(0, Self.railWidth + outer * 2 - column)
-                    ZStack(alignment: edge == .leading ? .leading : .trailing) {
-                        messagePanes
-                            .padding(edge == .leading ? .leading : .trailing, reserve)
-                            .opacity(showingMine ? 0 : 1)
-                            .allowsHitTesting(!showingMine)
-                        if showingMine || mineMounted, let mineContent {
-                            // 外层整页忽略了顶部安全区；「我的」自带导航栏，内容要让开状态栏 + 导航栏，
-                            // 否则页头（含「去登录」）被导航栏盖住、点不到。
-                            mineContent
-                                .safeAreaPadding(.top, messageTopInset)
-                                .padding(edge == .leading ? .leading : .trailing, reserve)
-                                .opacity(showingMine ? 1 : 0)
-                                .allowsHitTesting(showingMine)
-                                .accessibilityHidden(!showingMine)
-                                .onAppear { mineMounted = true }
-                        }
-                        messageRail
-                            .padding(.horizontal, outer)
-                            .frame(maxWidth: .infinity, alignment: edge == .leading ? .leading : .trailing)
-                            .ignoresSafeArea(edges: .horizontal)
-                    }
-                }
-            }
-            }
-        } else {
+        
             legacyMessageContent
-        }
+        
     }
 
     @available(iOS 27.1, *)
@@ -1039,7 +987,7 @@ struct DYMessagesScreen: View {
                         .allowsHitTesting(!navigation.hasDetail || split)
                         .accessibilityHidden(navigation.hasDetail && !split)
                     if split && !navigation.hasDetail {
-                        ContentUnavailableView("选择一条消息", systemImage: "bubble.left.and.bubble.right",
+                        DYContentUnavailableView("选择一条消息", systemImage: "bubble.left.and.bubble.right",
                             description: Text("在左侧选择会话，继续聊天。"))
                             .frame(width: detailWidth, height: geo.size.height)
                             .padding(.leading, listWidth)
@@ -1278,7 +1226,7 @@ struct DYMessagesScreen: View {
                 // 只保留左滑：右滑会跟左缘右滑返回上一层冲突，置顶并入左滑菜单
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button("删除", systemImage: "trash", role: .destructive) { deletingConversation = row }
-                    Button("不显示", systemImage: "eye.slash") {
+                    DYSystemImageButton(title: "不显示", systemImage: "eye.slash") {
                         Task { await hideConversation(row) }
                     }
                     .tint(.gray)
@@ -1364,7 +1312,7 @@ struct DYMessagesScreen: View {
     }
 
     private var chatOptionsButton: some View {
-        Button("更多", systemImage: "ellipsis") { showChatOptions = true }
+        DYSystemImageButton(title: "更多", systemImage: "ellipsis") { showChatOptions = true }
             .tint(.primary)
             .accessibilityIdentifier("douyin.messages.more")
             .popover(isPresented: $showChatOptions) {
@@ -1399,7 +1347,7 @@ struct DYMessagesScreen: View {
         while steps < maxSteps, !Task.isCancelled, cache.accountScope == account, !navigation.isChat {
             steps += 1
             let r = (try? await web.callAsyncJavaScript(Self.scrollConversationsJS, arguments: [:], contentWorld: .page)) as? String ?? "none"
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(nanoseconds: 450 * 1_000_000)
             let before = conversations.count
             await readConversations()
             if r == "none" { break }
@@ -1407,7 +1355,7 @@ struct DYMessagesScreen: View {
                 // 到底先等懒加载：抖音网页滚到底才去拉下一页会话
                 if conversations.count == before { stalls += 1 } else { stalls = 0 }
                 if stalls >= 4 { bottom = true; break }
-                try? await Task.sleep(for: .milliseconds(600))
+                try? await Task.sleep(nanoseconds: 600 * 1_000_000)
             } else { stalls = 0 }
             if friendConversations.count - startFriends >= minNewFriends { break }
         }
@@ -1513,7 +1461,7 @@ struct DYMessagesScreen: View {
                 Self.debugSent = true
                 try? await Task.sleep(nanoseconds: UInt64(2) * 1_000_000_000)
                 composer.edit(text: t, selection: NSRange(location: (t as NSString).length, length: 0))
-                try? await Task.sleep(for: .milliseconds(300))
+                try? await Task.sleep(nanoseconds: 300 * 1_000_000)
                 await composer.perform(.send)
                 DYLiveModel.log("DDNATIVECHAT debug-send done err=\(composer.error ?? "-")")
             }
@@ -1550,7 +1498,7 @@ struct DYMessagesScreen: View {
         navigation.openChat(row.id, from: nil)
         var result = await DYChatOpener.open(row, web: web)
         if case .notReady = result {
-            try? await Task.sleep(for: .milliseconds(1200))
+            try? await Task.sleep(nanoseconds: 1200 * 1_000_000)
             result = await DYChatOpener.open(row, web: web)
         }
         switch result {
@@ -1570,7 +1518,7 @@ struct DYMessagesScreen: View {
             chatPlaceholder = nil
             // 第一次进这条会话（没有快照）：停稳一会儿（等头像/图片加载）就截一张，下次进来直接有画面
             Task { [weak web] in
-                try? await Task.sleep(for: .milliseconds(900))
+                try? await Task.sleep(nanoseconds: 900 * 1_000_000)
                 guard let web, navigation.chatID == row.id, chatDOMReady else { return }
                 await captureChatSnapshot(row.id, web: web)
             }
@@ -1628,7 +1576,7 @@ struct DYMessagesScreen: View {
                 }
                 break
             }
-            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+            do { try await Task.sleep(nanoseconds: 250 * 1_000_000) } catch { return }
         }
         shareOpenFailed = true
     }
@@ -1946,8 +1894,8 @@ struct DYMessagesScreen: View {
                 .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
-            .scrollEdgeEffectHidden(true, for: .all)
-            .scrollContentBackground(.hidden)
+            
+            
             
             .accessibilityIdentifier("douyin.messages.list")
             .transformAnchorPreference(key: DYMessageRowBoundsKey.self, value: .bounds) { bounds, viewport in
@@ -1998,10 +1946,10 @@ struct DYMessagesScreen: View {
         Group {
             if compactSidebar {
                 Menu {
-                    Button("互动消息", systemImage: "heart") { selectCategory(.interactive) }
-                    Button("粉丝消息", systemImage: "person") { selectCategory(.fans) }
-                    Button("系统消息", systemImage: "bell") { selectCategory(.system) }
-                    Button("陌生人消息", systemImage: "person.crop.circle.badge.questionmark") { selectCategory(.stranger) }
+                    DYSystemImageButton(title: "互动消息", systemImage: "heart") { selectCategory(.interactive) }
+                    DYSystemImageButton(title: "粉丝消息", systemImage: "person") { selectCategory(.fans) }
+                    DYSystemImageButton(title: "系统消息", systemImage: "bell") { selectCategory(.system) }
+                    DYSystemImageButton(title: "陌生人消息", systemImage: "person.crop.circle.badge.questionmark") { selectCategory(.stranger) }
                 } label: {
                     VStack(spacing: 5) {
                         Image(systemName: "square.grid.2x2").font(.title3)
@@ -2062,7 +2010,7 @@ struct DYMessagesScreen: View {
     }
 
     private var rootBackButton: some View {
-        Button("返回", systemImage: "chevron.backward") { if let onClose { onClose() } else { dismissRoot() } }
+        DYSystemImageButton(title: "返回", systemImage: "chevron.backward") { if let onClose { onClose() } else { dismissRoot() } }
             .labelStyle(.iconOnly)
             .tint(.primary)
             .frame(minWidth: 44, minHeight: 44)
@@ -2304,7 +2252,7 @@ struct DYNoticeListScreen: View {
             NavigationView {
                 DYAuthorScreen(bridge: bridge, author: a, onWeb: onWeb)
             }
-            .presentationDetents([.medium, .large])
+            
             
         }
         .sheet(item: Binding(get: { diggList.map { DYMoveRequest(ids: [$0]) } }, set: { diggList = $0?.ids.first })) { r in
@@ -2416,8 +2364,8 @@ struct DYNoticeListScreen: View {
                 Text(e).font(.caption2).foregroundStyle(e == DYCommentPanel.signDoneText ? .green : .red).accessibilityIdentifier("douyin.notice.reply.err")
             }
             HStack(spacing: 8) {
-                TextField("回复评论…", text: $replyDraft, axis: .vertical)
-                    .lineLimit(1...4)
+                TextField("回复评论…", text: $replyDraft)
+                    .lineLimit(4)
                     .focused($replyFocused)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Capsule().fill(Color.primary.opacity(0.1)))
@@ -2916,7 +2864,7 @@ enum DYChatOpener {
             // 页面加载中查到的 0 会被误判成「没有会话」
             // evaluateJavaScript 的数字回来是 NSNumber（可能桥成 Double），统一按 NSNumber 取
             if !web.isLoading, let n = (try? await web.evaluateJavaScript(probe)) as? NSNumber, n.intValue > 0 { return true }
-            do { try await Task.sleep(for: .milliseconds(50)) } catch { return false }
+            do { try await Task.sleep(nanoseconds: 50 * 1_000_000) } catch { return false }
             waited += 50
         }
         return false
@@ -2928,7 +2876,7 @@ enum DYChatOpener {
         var waited = 0
         while waited < timeoutMS, !Task.isCancelled {
             if !web.isLoading, let n = (try? await web.evaluateJavaScript(probe)) as? NSNumber, n.intValue > 0 { return true }
-            do { try await Task.sleep(for: .milliseconds(100)) } catch { return false }
+            do { try await Task.sleep(nanoseconds: 100 * 1_000_000) } catch { return false }
             waited += 100
         }
         return false
@@ -3252,7 +3200,7 @@ enum DYChatOpener {
               result != "closed" else { return }
         for _ in 0..<6 {
             if (try? await web.evaluateJavaScript(mainListReadyJS)) as? Bool == true { return }
-            do { try await Task.sleep(for: .milliseconds(25)) } catch { return }
+            do { try await Task.sleep(nanoseconds: 25 * 1_000_000) } catch { return }
         }
     }
 
@@ -3458,7 +3406,7 @@ struct DYEdgeSwipeBack: ViewModifier {
 struct DYForwardScreen: View {
     @AppStorage(DDChromeMode.key) private var mode = DDChromeMode.classic.rawValue
     private var usesClassicLayout: Bool {
-        if #available(iOS 27.1, *) { return mode == DDChromeMode.duoClassic.rawValue }
+        {}
         return false
     }
     let item: DYAweme
@@ -3894,7 +3842,7 @@ struct DYForwardOfficialScreen: View {
         let deadline = Date().addingTimeInterval(15)
         while web == nil && Date() < deadline {
             guard !Task.isCancelled, !preparationCancelled, accountScope == account else { return nil }
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(nanoseconds: 100 * 1_000_000)
         }
         guard let web, accountScope == account else { return nil }
         // A navigation to this work may already be in flight. Do not restart it.
@@ -3904,7 +3852,7 @@ struct DYForwardOfficialScreen: View {
         }
         while !readyForSend && Date() < deadline && !loginRequired && !bridgeFailed {
             guard !Task.isCancelled, !preparationCancelled, accountScope == account, expectedID == target else { return nil }
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(nanoseconds: 100 * 1_000_000)
         }
         guard !Task.isCancelled, !preparationCancelled, accountScope == account, expectedID == target else { return nil }
         guard readyForSend else { message = loginRequired ? "请先登录抖音，尚未发送" : "转发组件尚未就绪，尚未发送，请稍后重试"; return nil }
@@ -4104,7 +4052,7 @@ struct DYForwardOfficialScreen: View {
                         return
                     }
                 }
-                try? await Task.sleep(for: .milliseconds(350))
+                try? await Task.sleep(nanoseconds: 350 * 1_000_000)
             }
             guard !Task.isCancelled, let self, self.navigationGeneration == generation, self.accountScope == account, self.expectedID == work else { return }
             if let diag2 = try? await self.web?.evaluateJavaScript("JSON.stringify({ready:document.readyState,title:document.title.slice(0,30),n:document.querySelectorAll('[data-e2e]').length,scripts:document.scripts.length,bodyLen:document.body?document.body.innerHTML.length:-1,text:document.body?document.body.innerText.slice(0,120):'',vw:innerWidth,vh:innerHeight,vis:document.visibilityState})") as? String {

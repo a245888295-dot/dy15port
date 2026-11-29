@@ -19,7 +19,7 @@ struct DYChatOptionsPopover: View {
             HStack {
                 Text("聊天设置").font(.headline)
                 Spacer()
-                Button("关闭", systemImage: "xmark") { dismiss() }
+                DYSystemImageButton(title: "关闭", systemImage: "xmark") { dismiss() }
                     .labelStyle(.iconOnly).frame(width: 44, height: 44)
                     .accessibilityIdentifier("douyin.messages.options.close")
             }

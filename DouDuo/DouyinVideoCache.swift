@@ -144,7 +144,7 @@ actor DYVideoCache {
 
     private func waitWhilePlaybackWaiting() async {
         for _ in 0..<40 where playbackWaiting && !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(200))
+            try? await Task.sleep(nanoseconds: 200 * 1_000_000)
         }
     }
 
@@ -234,7 +234,7 @@ actor DYVideoCache {
             let t0 = Date()
             if await DYStreamLoader.shared.fillWhole(item, remote: remote) {
                 // 收进正式缓存是异步的，等它落地再继续，免得下一轮又当成没缓存
-                for _ in 0..<20 where Self.localURL(item.id) == nil { try? await Task.sleep(for: .milliseconds(50)) }
+                for _ in 0..<20 where Self.localURL(item.id) == nil { try? await Task.sleep(nanoseconds: 50 * 1_000_000) }
                 DYLiveModel.log("DDCACHE ok \(item.id) via-stream \(String(format: "%.1f", Date().timeIntervalSince(t0)))s total=\(entries.count)")
             } else if !Task.isCancelled {
                 failed.insert(item.id)

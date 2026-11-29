@@ -350,7 +350,7 @@ struct DYAccountsScreen: View {
                     Text("登录过的账号会存在这台手机上，点一下直接切换，不用重新输验证码。抖音那边登录失效后需要重新添加。")
                 }
                 Section {
-                    Button("添加账号", systemImage: "person.badge.plus") { onAddAccount(); dismiss() }
+                    DYSystemImageButton(title: "添加账号", systemImage: "person.badge.plus") { onAddAccount(); dismiss() }
                         .accessibilityIdentifier("douyin.account.add")
                     if store.currentID != nil {
                         Button("退出当前账号", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmSignOut = true }
@@ -364,7 +364,7 @@ struct DYAccountsScreen: View {
             #endif
             .navigationTitle("账号")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { DYSystemImageButton(title: "关闭", systemImage: "xmark") { dismiss() } } }
             .confirmationDialog("退出当前账号？", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("退出", role: .destructive) {
                     Task { await store.signOut(forget: true); onChanged(); dismiss() }

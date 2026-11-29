@@ -128,8 +128,8 @@ struct DDReleaseNotesSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }.accessibilityIdentifier("whatsnew.close")
                 }
-                if isUpdateMode {
-                    ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .confirmationAction) {
+                    if isUpdateMode {
                         Button("去一键签更新") { onUpdate?(); dismiss() }.accessibilityIdentifier("whatsnew.update")
                     }
                 }

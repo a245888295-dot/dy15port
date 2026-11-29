@@ -160,7 +160,7 @@ struct DYSettingsScreen: View {
                     .accessibilityIdentifier("douyin.about.entry")
                 } header: { Text("关于") }
             }
-            .scrollContentBackground(.hidden)
+            
             .background(Color.ddBackground)
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
@@ -241,7 +241,7 @@ struct DDAboutScreen: View {
                 .accessibilityIdentifier("douyin.about")
             } header: { Text("版本") }
         }
-        .scrollContentBackground(.hidden)
+        
         .background(Color.ddBackground)
         .navigationTitle("关于")
         .navigationBarTitleDisplayMode(.inline)
@@ -260,7 +260,7 @@ struct DYSettingsButton: View {
     @Environment(\.dyOpenSettings) private var open
     var body: some View {
         if let open {
-            Button("设置", systemImage: "gearshape") { open() }
+            DYSystemImageButton(title: "设置", systemImage: "gearshape") { open() }
                 .accessibilityIdentifier("douyin.settings")
         }
     }

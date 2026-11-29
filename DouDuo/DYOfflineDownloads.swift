@@ -64,7 +64,7 @@ final class DYOfflineDownloads: ObservableObject {
             if let rawDelay = environment["DOUDUO_TEST_RECONNECT_AFTER"],
                let seconds = Double(rawDelay), seconds.isFinite, seconds > 0, seconds <= 300 {
                 Task { @MainActor [weak self] in
-                    do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+                    do { try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) } catch { return }
                     self?.isOffline = false
                 }
             }

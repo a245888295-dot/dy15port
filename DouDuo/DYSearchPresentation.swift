@@ -150,13 +150,9 @@ struct DYSearchBackToolbar: ViewModifier {
 
     func body(content: Content) -> some View {
         content.toolbar {
-            if #available(iOS 27.1, *) {
-                ToolbarItem(placement: .primaryAction) { back }
-                    .axisBehavior(.verticalPreferred)
-                    .visibilityPriority(.high)
-            } else {
+            
                 ToolbarItem(placement: .cancellationAction) { back }
-            }
+            
         }
     }
 
@@ -324,7 +320,7 @@ enum DYSearchGate {
                 let slot = max(Date(), nextSlot).addingTimeInterval(backoff)
                 nextSlot = slot.addingTimeInterval(spacing)
                 let wait = slot.timeIntervalSinceNow
-                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
                 last = try await op()
                 if !isThrottled(last) {
                     if attempt > 0 { DYLiveModel.log("DDSEARCH throttle-recovered attempt=\(attempt)") }

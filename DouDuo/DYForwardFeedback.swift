@@ -49,7 +49,7 @@ struct DYForwardFeedbackPresentation: ViewModifier {
              { _, next in next != nil }
             .task(id: pending?.id) {
                 guard let pending else { return }
-                do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+                do { try await Task.sleep(nanoseconds: 450 * 1_000_000) } catch { return }
                 guard isCurrent else { return }
                 receipt = pending
             }

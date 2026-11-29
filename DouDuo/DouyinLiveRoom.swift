@@ -529,7 +529,7 @@ final class DYLiveModel: ObservableObject {
             warmCap = Task { @MainActor [weak self] in await self?.capturePreview(roomID: roomID, controller: c) }
         } else {
             warmCap = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(DYLivePreloadPolicy.fullMaxSeconds))
+                try? await Task.sleep(nanoseconds: UInt64(DYLivePreloadPolicy.fullMaxSeconds * 1_000_000_000))
                 guard !Task.isCancelled else { return }
                 self?.releaseWarm(reason: "cap")
             }
@@ -542,7 +542,7 @@ final class DYLiveModel: ObservableObject {
         let t0 = CACurrentMediaTime()
         while !Task.isCancelled, warm?.controller === c, CACurrentMediaTime() - t0 < DYLivePreloadPolicy.previewProbeSeconds {
             if c.mediaPlayer.hasVideoOut, c.videoSize.width > 0, c.current > 0 { break }
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(nanoseconds: 100 * 1_000_000)
         }
         guard !Task.isCancelled, warm?.controller === c else { return }
         guard c.mediaPlayer.hasVideoOut, c.videoSize.width > 0 else {
@@ -1424,11 +1424,9 @@ private func dyLiveHingeStatus(_ hinge: DeviceHinge?) -> DYLiveHingeStatus {
 private extension View {
     @ViewBuilder
     func onLiveHingeChange(_ apply: @escaping (DYLiveHingeStatus) -> Void) -> some View {
-        if #available(iOS 27.1, *) {
-            onHingeChange { _, context in apply(dyLiveHingeStatus(context.hinge)) }
-        } else {
+        
             self
-        }
+        
     }
 
     func placed(in pane: CGRect) -> some View {
@@ -1756,7 +1754,7 @@ struct DYLiveFeed: View {
             if chat.loadedRoom == id { return }
             // 预览预热：停留 1.5 秒才加载，快速上下翻台不会每间都开一次评论网页。
             if !model.entered {
-                do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
+                do { try await Task.sleep(nanoseconds: 1500 * 1_000_000) } catch { return }
                 guard !Task.isCancelled, id == chatTarget else { return }
             }
             chat.open(id)
@@ -1825,7 +1823,7 @@ struct DYLiveFeed: View {
                     selectedCategory = "featured"; categoryHint = nil
                 }
             }
-            .presentationDetents([.medium, .large])
+            
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $liveAuthor, onDismiss: { DDPlayback.shared.releaseCover() }) { author in
@@ -1964,11 +1962,7 @@ struct DYLiveFeed: View {
         let trailing = DYLivePreviewChrome.horizontalInset(inset(geo.safeAreaInsets.trailing, screenInsets.trailing))
         let divisions = previewDivisions(in: geo)
         var regions = divisions
-        if #available(iOS 27.1, *) {
-            for region in geo.reservedRegions(kind: .occlusion) where region.isActive {
-                regions.append(region.frame)
-            }
-        }
+        {}
         let fitted = DYLivePreviewChrome.containedInsets(
             pane: pane, top: top, leading: leading, trailing: trailing, regions: regions)
         let strip = DYLivePreviewChrome.avatarStripInsets(
@@ -2333,7 +2327,7 @@ struct DYLiveFeed: View {
                     return
                 }
                 scrollEndTask = Task {
-                    try? await Task.sleep(for: .milliseconds(600))
+                    try? await Task.sleep(nanoseconds: 600 * 1_000_000)
                     guard !Task.isCancelled else { return }
                     userScrolling = false; gestureStartID = nil
                 }
@@ -2605,7 +2599,7 @@ private struct DYLiveRoomPage: View {
                                     .accessibilityLabel("转发直播间")
                                     .accessibilityIdentifier("live.room.share")
                                     Menu {
-                                    Button("清屏", systemImage: "rectangle") { model.clean = true }
+                                    DYSystemImageButton(title: "清屏", systemImage: "rectangle") { model.clean = true }
                                     Toggle("静音", systemImage: "speaker.slash", isOn: $model.muted)
                                     Toggle("后台播放", systemImage: "speaker.wave.2", isOn: $backgroundSound)
                                         .accessibilityIdentifier("live.room.backgroundSound")
@@ -2623,7 +2617,7 @@ private struct DYLiveRoomPage: View {
                                         .disabled(splitRole == .hidden)
                                         .accessibilityIdentifier("live.room.split")
                                     Button("重新连接", systemImage: "arrow.clockwise", action: model.retry)
-                                    Button("官网互动（礼物）", systemImage: "safari") { onWeb(room.webURL) }
+                                    DYSystemImageButton(title: "官网互动（礼物）", systemImage: "safari") { onWeb(room.webURL) }
                                     } label: { Image(systemName: "ellipsis").font(.title2).frame(width: 44, height: 44).ddMediaGlassCircle() }
                                     .accessibilityIdentifier("live.room.more")
                                 }
@@ -2726,7 +2720,7 @@ private struct DYLiveRoomPage: View {
                                 // 官方：进房后名字下面写「本场点赞」；还没收到时先用列表里的在看人数
                                 Text(stats.likeTotal.map { "\(DYLiveRoomStats.short($0))本场点赞" } ?? "\(room.viewers) 在看")
                                     .font(.caption2).monospacedDigit().lineLimit(1).fixedSize()
-                                    .contentTransition(.numericText())
+                                    
                                     .accessibilityIdentifier("live.room.likes")
                             }
                         }
@@ -2763,11 +2757,9 @@ private struct DYLiveRoomPage: View {
             Spacer(minLength: 8)
             // 前三名观众头像 + 在线人数（官方同款）。窄屏放不下时先去掉头像，只留人数
             if stats.online != nil || stats.topViewers?.isEmpty == false {
-                ViewThatFits(in: .horizontal) {
-                    viewerStrip(avatars: true)
-                    viewerStrip(avatars: false)
-                    Color.clear.frame(width: 0, height: 0)
-                }
+                // 原 ViewThatFits 会在窄屏自动去掉头像；iOS 15 没有，固定带头像，
+                // 由外层 HStack 的 Spacer 与 layoutPriority 兜底收缩。
+                viewerStrip(avatars: true)
             }
             if showsClose {
                 HStack(spacing: 0) {
@@ -2806,7 +2798,7 @@ private struct DYLiveRoomPage: View {
             if let n = stats.online {
                 Text(DYLiveRoomStats.short(n))
                     .font(.footnote.weight(.semibold)).monospacedDigit()
-                    .contentTransition(.numericText())
+                    
                     .padding(.horizontal, 10).frame(height: 30)
                     .background(Capsule().fill(.black.opacity(0.28)))
                     .accessibilityLabel("\(n) 人在线")
@@ -3407,7 +3399,7 @@ private struct DYFollowLiveSheet: View {
             DYFollowFoldReader { foldActive = $0 }
         }
         .background(Color.ddBackground.ignoresSafeArea())
-        .presentationDetents([.height(sheetDetent)])
+        
         
         .presentationDragIndicator(.visible)
 

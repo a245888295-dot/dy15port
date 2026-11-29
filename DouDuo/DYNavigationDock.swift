@@ -100,15 +100,7 @@ struct DYSystemTabBar: ViewModifier {
     var owner: DYMainTab? = nil
     @AppStorage(DDChromeMode.key) private var mode = DDChromeMode.classic.rawValue
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 27.1, *), mode == DDChromeMode.duoClassic.rawValue {
-            content.toolbarVisibility(.hidden, for: .tabBar)
-                .toolbarVerticalBehaviorCompat(.disabled)
-                .toolbarBackgroundVisibility(.hidden, for: .bottomBar)
-                .safeAreaPadding(.bottom, hidden || owner == nil ? 0 : DYClassicBottomBarHeight)
-                .onChange(of: hidden) { h in
-                    if let owner { DYClassicBarState.shared.set(owner, hidden: h) }
-                }
-        } else { content }
+         content 
     }
 }
 

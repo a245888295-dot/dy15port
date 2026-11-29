@@ -49,7 +49,7 @@ final class DYClipboardLinkWatcher: ObservableObject {
             guard case .success(let found) = result, found.contains(\.probableWebURL) else { return }
             Task { @MainActor in
                 // 刚变成前台那一刻读会被系统直接拒绝（不弹提示），等窗口就绪再读
-                try? await Task.sleep(for: .milliseconds(600))
+                try? await Task.sleep(nanoseconds: 600 * 1_000_000)
                 guard UIApplication.shared.applicationState == .active else { return }
                 let text = UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString
                 DYLiveModel.log("DDSHARELINK read ok=\(text != nil)")

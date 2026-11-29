@@ -531,7 +531,7 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
         let start = gen
         let deadline = Date().addingTimeInterval(seconds)
         while gen == start, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(150))
+            try await Task.sleep(nanoseconds: 150 * 1_000_000)
         }
     }
 
@@ -604,7 +604,7 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
             let fetch = need..<end
             if !busy { e.inflight.append(fetch) }
             e.lock.unlock()
-            if busy { try? await Task.sleep(for: .milliseconds(200)); continue }
+            if busy { try? await Task.sleep(nanoseconds: 200 * 1_000_000); continue }
             defer { e.lock.lock(); e.inflight.removeAll { $0 == fetch }; e.lock.unlock() }
             do { try await download(e, fetch, sink: nil) } catch { return false }
         }
@@ -632,7 +632,7 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
             if !busy { e.inflight.append(fetch) }
             e.lock.unlock()
             // 播放器（预热的那个）正在要这段：等它下完再看
-            if busy { try? await Task.sleep(for: .milliseconds(150)); continue }
+            if busy { try? await Task.sleep(nanoseconds: 150 * 1_000_000); continue }
             defer { e.lock.lock(); e.inflight.removeAll { $0 == fetch }; e.lock.unlock() }
             do { try await download(e, fetch, sink: nil) } catch { return }
         }
@@ -767,7 +767,7 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
                 if e.inflight.contains(where: { $0.contains(cursor) }) {
                     e.lock.unlock()
                     if waitInflightSince == nil { waitInflightSince = Date() }
-                    try await Task.sleep(for: .milliseconds(60))
+                    try await Task.sleep(nanoseconds: 60 * 1_000_000)
                     continue
                 }
                 if let since = waitInflightSince {
@@ -980,7 +980,7 @@ enum DYNetThrottle {
         next = start.addingTimeInterval(Double(bytes) / (kbps * 1024))
         let wait = next.timeIntervalSince(now)
         lock.unlock()
-        if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
+        if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
     }
 }
 #endif
