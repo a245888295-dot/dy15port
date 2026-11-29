@@ -20,7 +20,7 @@ jobs:
 
       - name: Fetch VLCKit
         if: steps.vlckit.outputs.cache-hit != 'true'
-        run: ./scripts/fetch-vlckit.sh
+        run: sh ./scripts/fetch-vlckit.sh
 
       - name: Install XcodeGen
         run: brew install xcodegen
