@@ -150,10 +150,7 @@ final class DYNetPath: @unchecked Sendable {
     private let monitor = NWPathMonitor()
     private let lock = NSLock()
     private var _cellular = false
-    private var _lowQuality = false
     var cellular: Bool { lock.lock(); defer { lock.unlock() }; return _cellular }
-    /// 系统判断链路质量很低：冷启动还没有实测样本时，先按弱网选档
-    var lowQuality: Bool { lock.lock(); defer { lock.unlock() }; return _lowQuality }
 
     private init() {
         #if DEBUG
@@ -162,8 +159,7 @@ final class DYNetPath: @unchecked Sendable {
         #endif
         monitor.pathUpdateHandler = { [weak self] path in
             let cell = path.status == .satisfied && (path.isExpensive || path.usesInterfaceType(.cellular))
-            let poor = path.status == .satisfied && path.linkQuality == .minimal
-            self?.lock.lock(); self?._cellular = cell; self?._lowQuality = poor; self?.lock.unlock()
+            self?.lock.lock(); self?._cellular = cell; self?.lock.unlock()
         }
         monitor.start(queue: DispatchQueue(label: "douduo.netpath"))
     }
@@ -279,8 +275,7 @@ final class DYStreamStore: @unchecked Sendable {
     /// 用来收紧下载前瞻（别预下太多把起播饿死），与选档的阈值独立。
     static var weakNetwork: Bool {
         let kbps = DYNetSpeed.shared.kbps
-        if kbps > 0 { return kbps < 200 }
-        return DYNetPath.shared.lowQuality
+        return kbps > 0 && kbps < 200
     }
 
     private let lock = NSLock()
@@ -362,8 +357,6 @@ final class DYStreamStore: @unchecked Sendable {
             // 实测 120KB/s ≈ 960kbps，而 540p 档常在 900kbps 上下——正好是「连得上、但永远等缓冲」的区间，
             // 这种时候只有 240/360p 能真正播起来。
             if measured > 0, need > 0, need > measured * 0.85 { return .low }
-            // 冷启动还没有实测样本：系统说链路很差就先按弱网来，别让第一条先黑 20 秒
-            if measured == 0, DYNetPath.shared.lowQuality { return .low }
         }
         if DYStream.saving, item.playSaver != nil { return .saver }
         return .hd
@@ -1054,10 +1047,7 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
                     if DYStreamStore.shared.isCurrent(e.id) {
                         let ms = max(1, Int(Date().timeIntervalSince(netT0) * 1000))
                         let kb = (range.upperBound - range.lowerBound) / 1024
-                        // 实测带宽喂给档位决策：下一段 / 下一条就知道该不该降到 240p
-                        let kbps = Double(kb) * 1000 / Double(ms)
-                        DYNetSpeed.shared.note(kbps, bytes: kb * 1024, ms: ms)
-                        DYLiveModel.log("DDSTREAMNET \(e.id.suffix(6)) \((resp as? HTTPURLResponse)?.statusCode ?? -1) at=\(range.lowerBound / 1024)KB len=\(kb)KB ttfb=\(ttfb)ms total=\(ms)ms \(Int(kbps))KB/s sink=\(sink != nil)")
+                        DYLiveModel.log("DDSTREAMNET \(e.id.suffix(6)) \((resp as? HTTPURLResponse)?.statusCode ?? -1) at=\(range.lowerBound / 1024)KB len=\(kb)KB ttfb=\(ttfb)ms total=\(ms)ms \(kb * 1000 / Int64(ms))KB/s sink=\(sink != nil)")
                     }
                 }
                 guard let http = resp as? HTTPURLResponse, http.statusCode == 206 || http.statusCode == 200 else {
@@ -1105,6 +1095,11 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
                 }
                 if !buf.isEmpty { try flush() }
                 e.lock.lock(); e.saveMeta(); e.lock.unlock()
+                // 实测带宽：只采「完整跑完」的请求（含预热条）。
+                // 被取消的请求实际收到的字节少，按请求范围算会高估速度，反倒不降档。
+                let spent = max(1, Int(Date().timeIntervalSince(netT0) * 1000))
+                let gotBytes = range.upperBound - range.lowerBound
+                DYNetSpeed.shared.note(Double(gotBytes) / 1024 * 1000 / Double(spent), bytes: gotBytes, ms: spent)
                 DYStreamStore.shared.finishIfComplete(e)
                 return
             } catch {
