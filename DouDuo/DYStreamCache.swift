@@ -302,7 +302,15 @@ final class DYStreamStore: @unchecked Sendable {
         case .hd: tiered = nil
         }
         let key = item.id + (tiered != nil ? tier.suffix : "")
-        var sources = [tiered, remote, item.play.flatMap(URL.init(string:)), item.playAlt.flatMap(URL.init(string:))].compactMap { $0 }
+        // 低档 / 省流量档是**另一个文件**：字节长度和内部结构都与高清不同，绝不能把高清地址
+        // 混进来当 fallback（下载器会沿用同一个 offset 接着要，拼出来就是坏文件）。
+        // 真机表现：低档下到 2MB 后切到高清 host，同一 offset 直接 403 + 解码失败。
+        var sources: [URL]
+        if let tiered {
+            sources = [tiered]
+        } else {
+            sources = [remote, item.play.flatMap(URL.init(string:)), item.playAlt.flatMap(URL.init(string:))].compactMap { $0 }
+        }
         var seen = Set<URL>(); sources = sources.filter { seen.insert($0).inserted }
         logTierChange(item, tier, key: key)
         lock.lock(); defer { lock.unlock() }
@@ -329,6 +337,11 @@ final class DYStreamStore: @unchecked Sendable {
     @discardableResult
     func downgrade(_ id: String) -> Bool {
         guard let item = item(id), let low = item.playLow, low != (item.play ?? item.playAlt) else { return false }
+        // 链路烂到 200kbps 以下（25KB/s）时换档是纯亏：低档是另一个 URL、另一个 CDN 节点，
+        // DNS/TCP/TLS + 回源都要重来。真机实测低档地址首字节 14 秒，而同一条已建连的老连接只要 812ms。
+        // 换了档还要从 0 重新下，等于把已经下好的字节白扔。这种情况只能等，不能换。
+        let measured = DYNetSpeed.shared.kbps * 8
+        if measured > 0, measured < 200 { return false }
         tierLock.lock(); defer { tierLock.unlock() }
         guard forcedLow.insert(id).inserted else { return false }
         forcedLowAt[id] = Date()
@@ -353,10 +366,10 @@ final class DYStreamStore: @unchecked Sendable {
                 forced = false
             }
             if forced { return .low }
-            // 码率（kbps） vs 实测带宽（KB/s × 8），留 15% 余量。
-            // 实测 120KB/s ≈ 960kbps，而 540p 档常在 900kbps 上下——正好是「连得上、但永远等缓冲」的区间，
-            // 这种时候只有 240/360p 能真正播起来。
-            if measured > 0, need > 0, need > measured * 0.85 { return .low }
+            // 码率（kbps） vs 实测带宽（kbps），留 15% 余量。
+            // 下限 200kbps：低于它换档只会重付一次 DNS/TCP/TLS + CDN 回源（真机首字节 14 秒），
+            // 而新档一样播不动 —— 这种链路无论多少 p 都救不了，别再白扔已下的字节。
+            if measured >= 200, need > 0, need > measured * 0.85 { return .low }
         }
         if DYStream.saving, item.playSaver != nil { return .saver }
         return .hd
@@ -458,6 +471,15 @@ final class DYStreamStore: @unchecked Sendable {
     }
 
     func isCurrent(_ id: String) -> Bool { lock.lock(); defer { lock.unlock() }; return currentID == id }
+
+    /// 这条已经落到本地的字节数。
+    /// 起播看门狗用它判断「数据是不是真的在进来」：弱网首字节要 14 秒，这段时间播放器的
+    /// loadedTimeRanges 还是空的（bufferedAhead=0），只看播放器会误判成卡死。
+    func storedBytes(_ id: String) -> Int64 {
+        guard let e = entry(forVideo: id) else { return 0 }
+        e.lock.lock(); defer { e.lock.unlock() }
+        return DYStreamPlan.covered(e.ranges)
+    }
 
     /// 缓存文件名 → 档位名（日志 / 诊断用）
     static func name(forKey key: String) -> String {
@@ -679,8 +701,20 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
             while DYStreamStore.shared.isCurrent(e.id), !Task.isCancelled, DYVideoCache.localURL(e.id) == nil {
                 let horizon = DYStreamStore.shared.horizon(e) ?? 0
                 let pos = DYStreamStore.shared.position(e.id) ?? 0
+                // 当前条还没起播：起播数据必须由 serve 自己下——它每收一块就直接喂播放器，
+                // 第一块到就能开始解码。pump 这时抢着下一个 512KB–1MB 的大块，serve 只能干等：
+                // 真机 11KB/s（4G 弱信号）下等了 80 秒，播放器 loaded=[] 一个字节都没拿到，
+                // 于是看门狗判死 → 重建 → 再从 0 排队等首字节，永远起不来。
+                // 预热条（非当前条）pos 也是 0，不受影响，照常预下开头几秒。
+                if pos < 1, DYStreamStore.shared.isCurrent(e.id) {
+                    try? await self.park(seconds: 1)
+                    continue
+                }
                 e.lock.lock()
-                guard let total = e.total, let shape = e.shape else { e.lock.unlock(); return }
+                // 总大小有了、但 shape（moov 位置）还没解析出来：等一拍再看，别直接结束 pump。
+                // ensureInfo 现在拿到响应头就返回，shape 要等 moov 头落盘才算得出来。
+                guard let total = e.total else { e.lock.unlock(); return }
+                guard let shape = e.shape else { e.lock.unlock(); try? await self.park(seconds: 1); continue }
                 // 从播放位置往后找第一个缺口
                 var need = shape.offset(at: pos)
                 if pos < 1 { need = 0 }
@@ -998,7 +1032,10 @@ final class DYStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked 
         // 以前这里等整段下完才回 contentLength：实测 120KB/s 时要 4 秒多，起播看门狗 5 秒就判死，
         // 重建后又从头下同一段，永远起不来——「标题弹幕都在、画面一直黑」的直接原因。
         // probe 在后台继续下，serve 每 64KB 落盘一次就顺着往播放器喂，不白等。
-        let deadline = Date().addingTimeInterval(10)
+        // 等 Content-Range 出现（通常在响应头里，和首字节同一时刻到）。
+        // 真机弱 4G 实测首字节能到 14–18 秒，以前 10 秒就放弃、转去等整段 512KB 下完（又是 40 多秒），
+        // 播放器在 serve 里干等到超时。这里放宽到 20 秒，覆盖最差的首字节。
+        let deadline = Date().addingTimeInterval(20)
         while Date() < deadline {
             e.lock.lock(); let got = e.total; e.lock.unlock()
             if got != nil { return }

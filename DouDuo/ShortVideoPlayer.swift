@@ -1691,7 +1691,7 @@ struct PlayerPage: View {
     }
 
     /// 起播看门狗：当前屏 6 秒还没走（网络抖 / 预加载的 item 失效），重建播放项再来一次
-    private func watchdog(_ p: AVPlayer, kicks: Int = 0, lastBuffered: Double = 0, patient: Int = 0) {
+    private func watchdog(_ p: AVPlayer, kicks: Int = 0, lastBuffered: Double = 0, lastFetched: Int64 = 0, patient: Int = 0) {
         // 起播看门狗：真失败(status=failed)立刻换路；只是还在加载(status=unknown)给到 5 秒再判，
         // 别把正常加载中的长视频误判成卡死（上一版 2 秒就切，切到了已 403 的直连 CDN，反而黑屏 14–28 秒）
         let start = p.currentTime().seconds
@@ -1703,13 +1703,19 @@ struct PlayerPage: View {
                 (!position.isFinite || position <= start + 0.02)
             let stuck = p.currentItem == nil || failedNow || position < 0.1 || waiting
             guard stuck else { return }
-            // 弱网容忍：还没出画面（位置 0），但缓冲在实实在在往上走 —— 数据在进来，只是慢。
-            // 以前一律 5 秒判死 → 重建 → 从头再下同一段，慢网下永远到不了能播的状态。
-            // 最多再等 4 轮（约 25 秒）；缓冲不再增长就照旧换路。
+            // 弱网容忍：还没出画面（位置 0），但数据在实实在在往下走 —— 只是慢，不是坏了。
+            // 两个判据都要看：播放器自己缓到的（bufferedAhead）和本地缓存实际落盘的字节
+            // （storedBytes）。弱 4G 首字节要 14 秒，这段时间播放器一点缓冲都没有，
+            // 只看 bufferedAhead 会把它当卡死 → 重建 → 再排一次 14 秒，永远起不来。
+            //
+            // 前 3 轮（约 15 秒）无条件等：这段时间可能连响应头都还没回来（真机 TTFB 14–18 秒），
+            // 拿「有没有数据」来判死只会杀死本来能起的条。之后要求确实在涨，最多到 8 轮（约 40 秒）。
             let buffered = DYPlaybackTelemetry.bufferedAhead(p)
-            if !failedNow, position < 0.1, buffered > lastBuffered + 0.3, patient < 4 {
-                DYLiveModel.log("DDSTARTDIAG \(id) patient n=\(patient + 1) buf=\(String(format: "%.1f", buffered))s 数据在进来，继续等")
-                watchdog(p, kicks: kicks, lastBuffered: buffered, patient: patient + 1)
+            let stored = DYStreamStore.shared.storedBytes(id)
+            let growing = buffered > lastBuffered + 0.3 || stored > lastFetched + 64 * 1024
+            if !failedNow, position < 0.1, growing || patient < 3, patient < 8 {
+                DYLiveModel.log("DDSTARTDIAG \(id) patient n=\(patient + 1) buf=\(String(format: "%.1f", buffered))s stored=\(stored / 1024)KB 数据在进来，继续等")
+                watchdog(p, kicks: kicks, lastBuffered: buffered, lastFetched: stored, patient: patient + 1)
                 return
             }
             let st = p.currentItem?.status.rawValue ?? -1
